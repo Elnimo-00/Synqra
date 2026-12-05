@@ -1,14 +1,15 @@
 import asyncio
-import json
 import logging
+from decimal import Decimal
 import os
 
 from langchain_anthropic import ChatAnthropic
 from langchain_community.tools.tavily_search import TavilySearchResults
 from langgraph.prebuilt import create_react_agent
 
-from .common.config import POLL_INTERVAL_SECONDS, load_par_levels
+from .common.config import SIGNAL_POLL_INTERVAL_SECONDS, load_par_levels
 from .common.db import get_pool
+from .common.llm_json import parse_llm_json
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("signal_agent")
@@ -25,7 +26,7 @@ Known categories: {categories}"""
 
 
 def _build_agent():
-    model = ChatAnthropic(model=os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5"))
+    model = ChatAnthropic(model=os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
     search_tool = TavilySearchResults(max_results=5)
     return create_react_agent(model, tools=[search_tool])
 
@@ -42,7 +43,7 @@ async def _run_once(agent, categories: list[str]) -> list[dict]:
     )
     final_message = result["messages"][-1].content
     try:
-        signals = json.loads(final_message)
+        signals = parse_llm_json(final_message)
     except (json.JSONDecodeError, TypeError):
         logger.warning("Could not parse signal agent output: %r", final_message)
         return []
@@ -57,21 +58,43 @@ async def main_loop() -> None:
     while True:
         try:
             signals = await _run_once(agent, categories)
+            recorded = 0
             async with pool.acquire() as conn:
                 for s in signals:
+                    if not isinstance(s, dict) or s.get("category") not in categories:
+                        logger.info("Skipping signal with unknown category: %r", s)
+                        continue
+                    try:
+                        multiplier = float(s.get("demand_multiplier", 1.0))
+                    except (TypeError, ValueError):
+                        continue
+                    if multiplier <= 1.0:
+                        continue
+                    region = s.get("region") or "national"
+                    # Don't re-record an outbreak that's already active, or every cycle adds a duplicate.
+                    exists = await conn.fetchval(
+                        """SELECT 1 FROM demand_signals
+                           WHERE active AND category = $1 AND region = $2""",
+                        s["category"], region,
+                    )
+                    if exists:
+                        continue
                     await conn.execute(
                         """INSERT INTO demand_signals (category, region, demand_multiplier, source)
                            VALUES ($1, $2, $3, $4)""",
-                        s.get("category"),
-                        s.get("region", "national"),
-                        float(s.get("demand_multiplier", 1.0)),
+                        s["category"],
+                        region,
+                        Decimal(str(round(multiplier, 2))),  # float -> NUMERIC keeps binary noise
                         s.get("source"),
                     )
-            logger.info("Signal agent cycle complete: %d signal(s) recorded", len(signals))
+                    recorded += 1
+            logger.info(
+                "Signal agent cycle complete: %d returned, %d new recorded", len(signals), recorded
+            )
         except Exception:
             logger.exception("Signal agent cycle failed, will retry next interval")
 
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+        await asyncio.sleep(SIGNAL_POLL_INTERVAL_SECONDS)
 
 
 if __name__ == "__main__":

@@ -62,6 +62,11 @@ async def _get_transaction(conn, transaction_id: int) -> dict:
     return dict(row)
 
 
+def _require_party(tx, hospital_id: str) -> None:
+    if hospital_id not in (tx["from_hospital"], tx["to_hospital"]):
+        raise HTTPException(403, "Not a party to this transaction")
+
+
 @router.post("/transactions/{transaction_id}/approve")
 async def approve_transaction(
     transaction_id: int, current: CurrentUser = Depends(require_hospital)
@@ -69,24 +74,39 @@ async def approve_transaction(
     pool = await get_pool()
     async with pool.acquire() as conn:
         tx = await _get_transaction(conn, transaction_id)
-        if current.hospital_id not in (tx["from_hospital"], tx["to_hospital"]):
-            raise HTTPException(403, "Not a party to this transaction")
-
+        _require_party(tx, current.hospital_id)
         is_from = current.hospital_id == tx["from_hospital"]
-        approved_by_from = True if is_from else tx["approved_by_from"]
-        approved_by_to = tx["approved_by_to"] if is_from else True
-        # Only moves to settled once BOTH the giving and receiving hospital have signed off.
-        new_status = "settled" if approved_by_from and approved_by_to else tx["status"]
-
+        # Donation proposal (no receiving hospital): the giver's approval alone completes it.
+        # Refuse it if some hospital became short of this category since it was proposed --
+        # the orchestrator is about to withdraw it so that hospital can be matched instead.
+        if tx["to_hospital"] is None and await conn.fetchval(
+            """SELECT 1 FROM hospital_asset_status
+               WHERE status = 'deficit' AND category = $1 LIMIT 1""",
+            tx["category"],
+        ):
+            raise HTTPException(409, "A hospital now needs this category; donation no longer offered")
+        # Single atomic UPDATE, not read-then-write: if both hospitals approve at the
+        # same moment, each only ORs in its own flag, so neither overwrites the other.
+        # In Postgres, SET expressions see the row's pre-update values, so the CASE
+        # applies the same OR logic to decide whether this approval completes the pair.
+        # Only moves to settled once BOTH the giving and receiving hospital have signed
+        # off. Only pending transactions can be approved: settled/rejected/donated are final.
         row = await conn.fetchrow(
             """UPDATE transactions
-               SET approved_by_from = $1, approved_by_to = $2, status = $3, updated_at = now()
-               WHERE id = $4 RETURNING *""",
-            approved_by_from,
-            approved_by_to,
-            new_status,
+               SET approved_by_from = approved_by_from OR $1,
+                   approved_by_to   = approved_by_to OR NOT $1,
+                   status = CASE
+                       WHEN to_hospital IS NULL AND (approved_by_from OR $1) THEN 'donated'
+                       WHEN (approved_by_from OR $1) AND (approved_by_to OR NOT $1) THEN 'settled'
+                       ELSE status END,
+                   updated_at = now()
+               WHERE id = $2 AND status = 'pending_approval'
+               RETURNING *""",
+            is_from,
             transaction_id,
         )
+    if row is None:
+        raise HTTPException(409, f"Transaction is {tx['status']}, no longer awaiting approval")
     return dict(row)
 
 
@@ -97,11 +117,12 @@ async def reject_transaction(
     pool = await get_pool()
     async with pool.acquire() as conn:
         tx = await _get_transaction(conn, transaction_id)
-        if current.hospital_id not in (tx["from_hospital"], tx["to_hospital"]):
-            raise HTTPException(403, "Not a party to this transaction")
+        _require_party(tx, current.hospital_id)
         row = await conn.fetchrow(
             """UPDATE transactions SET status = 'rejected', updated_at = now()
-               WHERE id = $1 RETURNING *""",
+               WHERE id = $1 AND status = 'pending_approval' RETURNING *""",
             transaction_id,
         )
+    if row is None:
+        raise HTTPException(409, f"Transaction is {tx['status']}, no longer awaiting approval")
     return dict(row)

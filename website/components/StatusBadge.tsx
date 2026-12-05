@@ -11,6 +11,7 @@ const STATUS_CONFIG: Record<string, { color: string; icon: string; label: string
   settled: { color: "var(--status-good)", icon: "✓", label: "Settled" },
   rejected: { color: "var(--status-critical)", icon: "✕", label: "Rejected" },
   donated: { color: "var(--status-serious)", icon: "♥", label: "Donated" },
+  withdrawn: { color: "var(--text-muted)", icon: "↺", label: "Withdrawn" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
