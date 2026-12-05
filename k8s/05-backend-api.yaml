@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-api
+  namespace: central
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend-api}
+  template:
+    metadata:
+      labels: {app: backend-api}
+    spec:
+      containers:
+        - name: backend-api
+          image: YOUR_DOCKERHUB_USERNAME/backend-api:latest
+          env:
+            - name: CENTRAL_DATABASE_URL
+              valueFrom: {secretKeyRef: {name: central-secrets, key: CENTRAL_DATABASE_URL}}
+            - name: SERVICE_API_KEY
+              valueFrom: {secretKeyRef: {name: central-secrets, key: SERVICE_API_KEY}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: central-secrets, key: JWT_SECRET}}
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: "50m", memory: "128Mi"}
+            limits: {cpu: "250m", memory: "256Mi"}
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - {name: hospital-registry, mountPath: /app/config/hospitals.json, subPath: hospitals.json}
+      volumes:
+        - name: hospital-registry
+          configMap: {name: hospital-registry}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-api
+  namespace: central
+spec:
+  selector: {app: backend-api}
+  ports:
+    - {port: 8000, targetPort: 8000}

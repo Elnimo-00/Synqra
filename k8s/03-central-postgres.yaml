@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg-central-data
+  namespace: central
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-central
+  namespace: central
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres-central}
+  template:
+    metadata:
+      labels: {app: postgres-central}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          env:
+            - {name: POSTGRES_USER, value: "central"}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: central-secrets, key: POSTGRES_PASSWORD}}
+            - {name: POSTGRES_DB, value: "central"}
+          ports:
+            - containerPort: 5432
+          resources:
+            requests: {cpu: "100m", memory: "256Mi"}
+            limits: {cpu: "500m", memory: "512Mi"}
+          readinessProbe:
+            exec: {command: ["pg_isready", "-U", "central"]}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data, subPath: pgdata}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: pg-central-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-central
+  namespace: central
+spec:
+  selector: {app: postgres-central}
+  ports:
+    - {port: 5432, targetPort: 5432}

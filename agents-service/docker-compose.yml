@@ -1,0 +1,50 @@
+services:
+  central-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: central
+      POSTGRES_PASSWORD: central
+      POSTGRES_DB: central
+    ports:
+      - "5433:5432"
+    volumes:
+      - central_pgdata:/var/lib/postgresql/data
+
+  signal-agent:
+    build: .
+    env_file: .env
+    environment:
+      AGENT_ROLE: signal
+      CENTRAL_DATABASE_URL: postgresql://central:central@central-db:5432/central
+    depends_on:
+      - central-db
+
+  analysis-agent:
+    build: .
+    env_file: .env
+    environment:
+      AGENT_ROLE: analysis
+      CENTRAL_DATABASE_URL: postgresql://central:central@central-db:5432/central
+    depends_on:
+      - central-db
+
+  transaction-agent:
+    build: .
+    env_file: .env
+    environment:
+      AGENT_ROLE: transaction
+      CENTRAL_DATABASE_URL: postgresql://central:central@central-db:5432/central
+    depends_on:
+      - central-db
+
+  orchestrator:
+    build: .
+    env_file: .env
+    environment:
+      AGENT_ROLE: orchestrator
+      CENTRAL_DATABASE_URL: postgresql://central:central@central-db:5432/central
+    depends_on:
+      - central-db
+
+volumes:
+  central_pgdata:

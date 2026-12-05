@@ -1,0 +1,7 @@
+asyncpg
+httpx
+langgraph
+langgraph-checkpoint-postgres
+langchain-anthropic
+langchain-community
+tavily-python

@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pypdf
+llama-index-core
+llama-index-vector-stores-postgres
+llama-index-embeddings-voyageai
+voyageai

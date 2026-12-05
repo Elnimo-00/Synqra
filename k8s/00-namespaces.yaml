@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hospital-a
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hospital-b
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hospital-c
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: central

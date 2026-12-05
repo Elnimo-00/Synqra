@@ -1,0 +1,122 @@
+# Baseline: deny all ingress by default in each hospital namespace, then explicitly allow
+# only the two flows that should exist: same-namespace RAG-service<->its own Postgres, and
+# central-namespace agents/backend-api -> that hospital's RAG service on port 8000.
+# Net effect: hospital-a can never reach hospital-b at all (no rule permits it), and
+# `central` can never reach a hospital's Postgres directly -- only through that hospital's
+# RAG service, which is the actual "hospitals' raw data never leaves their own service" claim.
+#
+# Caveat: NetworkPolicy enforcement depends on the CNI. k3s's bundled flannel needs its
+# network policy controller active for these to actually be enforced -- verify for real
+# once the cluster is up (e.g. kubectl exec into a hospital-a pod and curl another
+# hospital's service; it should fail) rather than trusting the YAML alone.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: hospital-a
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rag-to-own-db
+  namespace: hospital-a
+spec:
+  podSelector: {matchLabels: {app: pg-hospital-a}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: rag-hospital-a}}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-central-to-rag
+  namespace: hospital-a
+spec:
+  podSelector: {matchLabels: {app: rag-hospital-a}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: central}}
+      ports:
+        - {protocol: TCP, port: 8000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: hospital-b
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rag-to-own-db
+  namespace: hospital-b
+spec:
+  podSelector: {matchLabels: {app: pg-hospital-b}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: rag-hospital-b}}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-central-to-rag
+  namespace: hospital-b
+spec:
+  podSelector: {matchLabels: {app: rag-hospital-b}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: central}}
+      ports:
+        - {protocol: TCP, port: 8000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: hospital-c
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-rag-to-own-db
+  namespace: hospital-c
+spec:
+  podSelector: {matchLabels: {app: pg-hospital-c}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app: rag-hospital-c}}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-central-to-rag
+  namespace: hospital-c
+spec:
+  podSelector: {matchLabels: {app: rag-hospital-c}}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: central}}
+      ports:
+        - {protocol: TCP, port: 8000}
