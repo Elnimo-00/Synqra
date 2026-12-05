@@ -72,7 +72,7 @@ export type DemandSignal = {
   id: number;
   category: string;
   region: string;
-  demand_multiplier: number;
+  demand_multiplier: number | string;
   source: string | null;
   detected_at: string;
   active: boolean;

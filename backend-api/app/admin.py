@@ -61,3 +61,35 @@ async def simulate_outbreak(
             req.source,
         )
     return dict(row)
+
+
+class EndOutbreakRequest(BaseModel):
+    category: str | None = None  # omit to end every active signal
+
+
+@router.post("/end-outbreak")
+async def end_outbreak(
+    req: EndOutbreakRequest, current: CurrentUser = Depends(require_admin)
+) -> dict:
+    # The off half of the simulation toggle. Deactivating the signal is enough: the
+    # Analysis agent recomputes par levels from active signals every cycle, so statuses
+    # return to baseline on its next pass. Transactions already proposed are left alone.
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """UPDATE demand_signals SET active = false
+               WHERE active = true AND ($1::text IS NULL OR category = $1)
+               RETURNING id""",
+            req.category,
+        )
+    return {"deactivated": len(rows)}
+
+
+@router.get("/signals")
+async def active_signals(current: CurrentUser = Depends(require_admin)) -> list[dict]:
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT * FROM demand_signals WHERE active = true ORDER BY detected_at DESC"
+        )
+    return [dict(r) for r in rows]

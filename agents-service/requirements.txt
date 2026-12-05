@@ -2,6 +2,7 @@ asyncpg
 httpx
 langgraph
 langgraph-checkpoint-postgres
+psycopg[binary,pool]
 langchain-anthropic
 langchain-community
 tavily-python

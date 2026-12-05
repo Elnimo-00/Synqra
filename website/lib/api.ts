@@ -90,4 +90,14 @@ export const api = {
       token,
       body: JSON.stringify(payload),
     }),
+
+  activeSignals: (token: string) => request<DemandSignal[]>("/admin/signals", { token }),
+
+  // Omit category to end every active outbreak.
+  endOutbreak: (token: string, category?: string) =>
+    request<{ deactivated: number }>("/admin/end-outbreak", {
+      method: "POST",
+      token,
+      body: JSON.stringify(category ? { category } : {}),
+    }),
 };

@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { StatTile } from "@/components/StatTile";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
-import type { AdminOverview } from "@/lib/types";
+import type { AdminOverview, DemandSignal } from "@/lib/types";
 
 const CATEGORY_OPTIONS = [
   "iv_catheter",
@@ -23,6 +23,7 @@ function AdminDashboard() {
   const token = auth!.token;
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [signals, setSignals] = useState<DemandSignal[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -31,11 +32,14 @@ function AdminDashboard() {
   const [multiplier, setMultiplier] = useState("2.0");
   const [simMessage, setSimMessage] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
+  // quiet = background poll: don't flash the "refreshing…" label every few seconds.
+  const refresh = useCallback(async (quiet = false) => {
+    if (!quiet) setRefreshing(true);
     setError(null);
     try {
-      setOverview(await api.adminOverview(token));
+      const [ov, sig] = await Promise.all([api.adminOverview(token), api.activeSignals(token)]);
+      setOverview(ov);
+      setSignals(sig);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to load overview");
     } finally {
@@ -48,6 +52,10 @@ function AdminDashboard() {
     // below) -- not the repeated-setState-causes-cascading-renders case this rule guards.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
+    // The agents act asynchronously on their own poll cycles, so re-fetch periodically --
+    // otherwise a new match/status flip only appears after a manual reload.
+    const id = setInterval(() => refresh(true), 5000);
+    return () => clearInterval(id);
   }, [refresh]);
 
   async function handleSimulate(e: FormEvent) {
@@ -65,6 +73,20 @@ function AdminDashboard() {
       refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Simulation failed");
+    }
+  }
+
+  async function handleEnd(cat?: string) {
+    setSimMessage(null);
+    setError(null);
+    try {
+      const { deactivated } = await api.endOutbreak(token, cat);
+      setSimMessage(
+        `Ended ${deactivated} signal(s)${cat ? ` for ${cat}` : ""} — statuses return to baseline on the next analysis cycle`,
+      );
+      refresh();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Ending outbreak failed");
     }
   }
 
@@ -169,6 +191,51 @@ function AdminDashboard() {
             {simMessage}
           </p>
         )}
+
+        <div className="mt-5 flex items-center justify-between">
+          <h3 className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            Active outbreak signals
+          </h3>
+          {signals.length > 0 && (
+            <button
+              onClick={() => handleEnd()}
+              className="rounded-md border px-2 py-1 text-xs"
+              style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
+            >
+              End all
+            </button>
+          )}
+        </div>
+        <ul className="mt-2 text-sm">
+          {signals.map((sig) => (
+            <li
+              key={sig.id}
+              className="flex items-center justify-between gap-3 py-1.5"
+              style={{ borderTop: "1px solid var(--gridline)" }}
+            >
+              <span style={{ color: "var(--text-primary)" }}>
+                <strong>{sig.category}</strong> × {Number(sig.demand_multiplier).toFixed(2)} ({sig.region})
+                {sig.source && (
+                  <span className="ml-2 text-xs" style={{ color: "var(--text-muted)" }}>
+                    {sig.source}
+                  </span>
+                )}
+              </span>
+              <button
+                onClick={() => handleEnd(sig.category)}
+                className="shrink-0 rounded-md border px-2 py-1 text-xs"
+                style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
+              >
+                End
+              </button>
+            </li>
+          ))}
+          {signals.length === 0 && (
+            <li className="py-1.5 text-xs" style={{ color: "var(--text-muted)" }}>
+              None — all hospitals at baseline demand.
+            </li>
+          )}
+        </ul>
       </section>
 
       <section className="mt-10">
@@ -223,6 +290,7 @@ function AdminDashboard() {
                 <th className="py-1 pr-4">Item</th>
                 <th className="py-1 pr-4">From</th>
                 <th className="py-1 pr-4">To</th>
+                <th className="py-1 pr-4">Qty</th>
                 <th className="py-1">Status</th>
               </tr>
             </thead>
@@ -232,6 +300,7 @@ function AdminDashboard() {
                   <td className="py-1.5 pr-4">{t.item_description}</td>
                   <td className="py-1.5 pr-4">{t.from_hospital ?? "—"}</td>
                   <td className="py-1.5 pr-4">{t.to_hospital ?? "donation"}</td>
+                  <td className="py-1.5 pr-4">{t.quantity ?? "—"}</td>
                   <td className="py-1.5">
                     <StatusBadge status={t.status} />
                   </td>
@@ -239,7 +308,7 @@ function AdminDashboard() {
               ))}
               {(!overview || overview.transactions.length === 0) && (
                 <tr>
-                  <td colSpan={4} className="py-4 text-center" style={{ color: "var(--text-muted)" }}>
+                  <td colSpan={5} className="py-4 text-center" style={{ color: "var(--text-muted)" }}>
                     No transactions yet.
                   </td>
                 </tr>

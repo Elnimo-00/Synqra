@@ -18,8 +18,9 @@ function HospitalDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
+  // quiet = background poll: don't flash the "refreshing…" label every few seconds.
+  const refresh = useCallback(async (quiet = false) => {
+    if (!quiet) setRefreshing(true);
     setError(null);
     try {
       const [statusRes, txRes] = await Promise.all([api.myStatus(token), api.myTransactions(token)]);
@@ -37,6 +38,10 @@ function HospitalDashboard() {
     // below) -- not the repeated-setState-causes-cascading-renders case this rule guards.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
+    // The agents act asynchronously on their own poll cycles, so re-fetch periodically --
+    // otherwise a new match/status flip only appears after a manual reload.
+    const id = setInterval(() => refresh(true), 5000);
+    return () => clearInterval(id);
   }, [refresh]);
 
   async function handleUpload(e: ChangeEvent<HTMLInputElement>) {
