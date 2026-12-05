@@ -8,8 +8,8 @@ out, one watches the news for outbreaks, and one advises managers on whether to 
 
 **Agents propose, humans decide:** no agent sends a request, moves stock or accepts anything by itself.
 
-Built for a 24-hour hackathon by a team of two. The backend and infrastructure are in this repo; the
-frontend is being built separately against [`backend-api/API.md`](backend-api/API.md).
+Built for a 24-hour hackathon by a team of two. The backend, infrastructure, and Synqra frontend are
+in this repo. The frontend is implemented against [`backend-api/API.md`](backend-api/API.md).
 
 ---
 
@@ -42,7 +42,7 @@ frontend is being built separately against [`backend-api/API.md`](backend-api/AP
 | **shortage-watcher** | Agent: stock below target → drafts a suggested request (no LLM) | `backend-api/app/watcher.py` |
 | **outbreak-scout** | Agent: Claude + web search finds outbreaks near the hospitals → temporarily raises stock targets | `backend-api/app/scout.py` |
 | **accept advisor** | Agent inside backend-api: should this hospital accept this request? Rules decide, Claude explains | `backend-api/app/advisor.py` |
-| **website** | Small hospital UI (Next.js static export + nginx proxy). A stand-in until the team frontend lands | `website/` |
+| **website** | Synqra hospital UI (React + TypeScript, Vite static build, nginx API proxy) | `website/` |
 
 All agents run from the **backend-api image**: one image, several entry points (`python -m app.watcher`, `python -m app.scout`).
 

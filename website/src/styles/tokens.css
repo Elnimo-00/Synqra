@@ -1,0 +1,26 @@
+@import url("https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700&display=swap");
+
+:root {
+  --p-50:#F4F7F8; --p-100:#E9EEF2; --p-200:#CFDCE2; --p-300:#A6BDC9; --p-400:#7799AC;
+  --p-500:#4B758B; --p-600:#35586B; --p-700:#2A495A; --p-800:#203946; --p-900:#152832; --p-950:#0D1A21;
+  --sage-700:#37705F; --sage-600:#3F7F6C; --sage-400:#6FA594; --sage-100:#E1EFEA;
+  --sky-700:#366B94; --sky-600:#3F7CAC; --sky-400:#79A6CB; --sky-100:#E4EEF6;
+  --mauve-700:#6F5D8D; --mauve-600:#7D6A9C; --mauve-400:#A595BF; --mauve-100:#EEEAF4;
+  --ochre-700:#8A6420; --ochre-600:#B8862F; --ochre-400:#D6B370; --ochre-100:#F6EEDC;
+  --rose-700:#A82F48; --rose-600:#C93C58; --rose-400:#DE7A8E; --rose-100:#FBE8EC; --rose-border:#F0C3CD;
+  --canvas:#F4F6F7; --surface:#FFFFFF; --sunken:#F1F4F5; --muted-fill:#EEF1F2;
+  --border:#E3E8EB; --border-strong:#CAD3D8; --text:#17242B; --muted:#5C6B73; --faint:#93A1A8;
+  --gradient-sidebar:linear-gradient(180deg,var(--p-600) 0%,var(--p-700) 100%);
+  --gradient-hero:linear-gradient(135deg,var(--p-800) 0%,var(--p-600) 55%,var(--p-500) 100%);
+  --viz-stock:var(--p-600); --viz-reserved:var(--p-300); --viz-standard:var(--p-400); --viz-emergency:var(--rose-600); --viz-unmet:var(--rose-400); --viz-idle:var(--border-strong); --viz-empty:var(--border);
+  --r-sm:4px; --r-ctl:6px; --r-card:8px; --r-lg:12px; --r-pill:999px;
+  --shadow-card:0 1px 2px rgba(21,40,50,.04),0 2px 10px rgba(21,40,50,.05);
+  --shadow-pop:0 12px 32px rgba(21,40,50,.14); --shadow-modal:0 24px 64px rgba(13,26,33,.22); --scrim:rgba(13,26,33,.40); --focus-ring:0 0 0 3px var(--p-100);
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-7:28px; --s-8:32px; --s-12:48px;
+  --side-w:236px; --side-w-collapsed:68px; --side-inset:10px; --topbar-h:68px;
+  --font:"Onest","Inter",system-ui,-apple-system,sans-serif; --font-mono:ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --t-fast:120ms; --t-med:180ms; --t-slow:220ms;
+}
+
+body { font-family:var(--font); font-size:14px; line-height:1.45; color:var(--text); background:var(--canvas); font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }

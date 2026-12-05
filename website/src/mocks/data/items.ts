@@ -1,0 +1,20 @@
+import type { CatalogItem } from "../../types/catalog";
+export const mockItems: CatalogItem[] = [
+  { id: 1, name: "O negative blood", category: "Blood Products", unit: "units", active: true },
+  { id: 2, name: "A positive blood", category: "Blood Products", unit: "units", active: true },
+  { id: 3, name: "N95 respirators", category: "PPE", unit: "masks", active: true },
+  { id: 4, name: "Nitrile exam gloves", category: "PPE", unit: "boxes", active: true },
+  { id: 5, name: "Pediatric IV cannula", category: "IV & Infusion", unit: "pieces", active: true },
+  { id: 6, name: "IV saline 1L", category: "IV & Infusion", unit: "bags", active: true },
+  { id: 7, name: "Influenza vaccine", category: "Medications", unit: "doses", active: true },
+  { id: 8, name: "Oseltamivir pediatric suspension", category: "Medications", unit: "bottles", active: true },
+  { id: 9, name: "Isolation gowns", category: "PPE", unit: "packs", active: true },
+  { id: 10, name: "Infusion sets", category: "IV & Infusion", unit: "sets", active: true },
+  { id: 11, name: "Epinephrine 1 mg/mL", category: "Medications", unit: "vials", active: true },
+  { id: 12, name: "Blood collection tubes", category: "Lab Supplies", unit: "tubes", active: true },
+  { id: 13, name: "Ventilator circuits", category: "Respiratory", unit: "circuits", active: true },
+  { id: 14, name: "Oxygen masks (adult)", category: "Respiratory", unit: "masks", active: true },
+  { id: 15, name: "Rapid antigen test kits", category: "Lab Supplies", unit: "kits", active: true },
+  { id: 16, name: "Platelets", category: "Blood Products", unit: "units", active: true },
+  { id: 17, name: "Sterile drapes", category: "Other", unit: "packs", active: true },
+];
