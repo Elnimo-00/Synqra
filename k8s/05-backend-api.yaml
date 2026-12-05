@@ -21,6 +21,8 @@ spec:
               valueFrom: {secretKeyRef: {name: central-secrets, key: SERVICE_API_KEY}}
             - name: JWT_SECRET
               valueFrom: {secretKeyRef: {name: central-secrets, key: JWT_SECRET}}
+            # Browser origins allowed to call the API (comma-separated). Add the website's URL here.
+            - {name: ALLOWED_ORIGINS, value: "http://localhost:3000"}
           ports:
             - containerPort: 8000
           resources:
@@ -46,6 +48,8 @@ metadata:
   name: backend-api
   namespace: central
 spec:
+  # NodePort: reachable at http://<any node public IP>:30080 (open 30080 in the security group).
+  type: NodePort
   selector: {app: backend-api}
   ports:
-    - {port: 8000, targetPort: 8000}
+    - {port: 8000, targetPort: 8000, nodePort: 30080}

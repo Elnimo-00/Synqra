@@ -1,59 +1,48 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Role } from "./types";
+import { AUTH_STORAGE_KEY } from "./api";
+import type { User } from "./types";
 
-type AuthState = {
-  token: string;
-  role: Role;
-  hospitalId: string | null;
-};
+type AuthState = { token: string; user: User };
 
 type AuthContextValue = {
   auth: AuthState | null;
   loading: boolean;
-  login: (token: string, role: Role, hospitalId: string | null) => void;
+  login: (token: string, user: User) => void;
   logout: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const STORAGE_KEY = "equilibrium-auth";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // localStorage isn't available during server prerender of this client component,
-    // so reading it has to happen post-mount in an effect, not in a useState initializer.
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setAuth(JSON.parse(raw));
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
+    // localStorage only exists in the browser, so it's read once after mount.
+    try {
+      const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time load, not a render cascade
+      if (raw) setAuth(JSON.parse(raw));
+    } catch {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
     }
     setLoading(false);
   }, []);
 
-  function login(token: string, role: Role, hospitalId: string | null) {
-    const next = { token, role, hospitalId };
+  function login(token: string, user: User) {
+    const next = { token, user };
     setAuth(next);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next));
   }
 
   function logout() {
     setAuth(null);
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
   }
 
-  return (
-    <AuthContext.Provider value={{ auth, loading, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ auth, loading, login, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

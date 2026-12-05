@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Static export: plain HTML/JS in out/, served by nginx (see Dockerfile / nginx.conf.template),
+  // which also proxies /api and /auth to backend-api. Every page is client-rendered.
+  output: "export",
   turbopack: {
     rules: {
       "*.css": {

@@ -1,0 +1,24 @@
+# Rendered by the nginx image's envsubst at startup (only ${PORT} and ${BACKEND_URL} are env
+# vars; nginx's own $host/$uri are left alone). Same-origin proxy = no CORS, no baked API URL.
+server {
+    listen ${PORT};
+    root /usr/share/nginx/html;
+    client_max_body_size 5m;
+
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 90s;   # POST /requests waits on RAG matching
+    }
+    location /auth/ {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $host;
+    }
+    location = /healthz {
+        return 200 "ok\n";
+    }
+    location / {
+        try_files $uri $uri.html $uri/ /index.html;
+    }
+}

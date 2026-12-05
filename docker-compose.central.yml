@@ -1,0 +1,16 @@
+# Local central Postgres for scripts/local-stack.sh (EKS runs its own: postgres-central in `central`).
+name: equilibrium
+services:
+  central-db:
+    image: postgres:16
+    container_name: equilibrium-central-db
+    environment:
+      POSTGRES_USER: central
+      POSTGRES_PASSWORD: central
+      POSTGRES_DB: central
+    ports:
+      - "5433:5432"
+    volumes:
+      - central_pgdata:/var/lib/postgresql/data
+volumes:
+  central_pgdata:

@@ -1,79 +1,60 @@
-export type Role = "hospital" | "admin";
+// Mirrors backend-api/API.md (MVP contract).
+export type Role = "requester" | "inventory_manager" | "admin";
 
-export type Hospital = {
-  id: string;
-  name: string;
-  rag_url: string;
-};
+export type User = { id: number; name: string; role: Role; hospital_id: string | null };
 
-export type AssetChunk = {
-  content: string;
-  score?: number;
-  metadata: Record<string, unknown>;
-};
+export type Item = { id: number; name: string; category: string; unit: string };
 
-export type AssetStatus = {
-  item_description: string;
-  category: string | null;
-  quantity: number | string | null;
-  unit: string | null;
-  par_level: number | string | null;
-  status: "surplus" | "deficit" | "ok";
-  as_of: string;
-};
+export type Hospital = { id: string; name: string; address: string | null; latitude: number; longitude: number };
 
-// /admin/overview returns full rows (SELECT *), which include the hospital_id
-// the per-hospital /hospitals/me/status endpoint omits since it's already scoped.
-export type HospitalAssetStatusRow = AssetStatus & {
+export type InventoryRow = { id: number; item: Item; quantity_available: number; updated_at: string };
+
+export type RequestStatus = "OPEN" | "ACCEPTED" | "CANCELLED" | "COMPLETED";
+export type TargetStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CLOSED";
+export type Urgency = "NORMAL" | "SOS";
+
+export type MyRequest = {
   id: number;
-  hospital_id: string;
-};
-
-export type Transaction = {
-  id: number;
-  from_hospital: string | null;
-  to_hospital: string | null;
-  item_description: string;
-  category: string | null;
-  quantity: number | string | null;
-  status: string;
-  approved_by_from: boolean;
-  approved_by_to: boolean;
+  item_name: string;
+  quantity: number;
+  unit: string;
+  urgency: Urgency;
+  needed_by: string | null;
+  status: RequestStatus;
+  accepted_by: { id: string; name: string } | null;
+  matched_hospitals: number;
   created_at: string;
-  updated_at: string;
-  notes: string | null;
 };
 
-export type PipelineHealthSnapshot = {
-  transactions_by_status: Record<string, number>;
-  open_deficits: number;
-  open_surplus: number;
+export type NewRequest = {
+  item_id: number;
+  quantity: number;
+  urgency: Urgency;
+  original_request_text?: string;
+  needed_by?: string;
+  notes?: string;
 };
 
-export type PipelineHealth = {
-  snapshot: PipelineHealthSnapshot;
-  recorded_at: string;
-} | null;
-
-export type AdminOverview = {
-  asset_status: HospitalAssetStatusRow[];
-  transactions: Transaction[];
-  pipeline_health: PipelineHealth;
-};
-
-export type SimulateOutbreakPayload = {
-  category: string;
-  region?: string;
-  demand_multiplier: number;
-  source?: string;
-};
-
-export type DemandSignal = {
+export type CreatedRequest = {
   id: number;
-  category: string;
-  region: string;
-  demand_multiplier: number | string;
-  source: string | null;
-  detected_at: string;
-  active: boolean;
+  item: { id: number; name: string; unit: string };
+  quantity: number;
+  status: RequestStatus;
+  matched_hospitals: number;
 };
+
+export type IncomingRequest = {
+  request_id: number;
+  requesting_hospital: { id: string; name: string; latitude: number; longitude: number };
+  item: Item;
+  quantity: number;
+  urgency: Urgency;
+  needed_by: string | null;
+  notes: string | null;
+  distance_km: number | null;
+  my_available_quantity: number;
+  target_status: TargetStatus;
+  created_at: string;
+};
+
+export type UploadResult = { updated: number; skipped: { line: number; reason: string }[] };

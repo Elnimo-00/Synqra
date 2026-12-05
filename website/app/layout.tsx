@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Equilibrium",
-  description: "Hospital asset surplus/deficit coordination",
+  description: "Hospitals sharing supplies with nearby hospitals",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
