@@ -1,29 +1,30 @@
-// Status colors (good/warning/serious/critical) are a fixed, reserved palette --
-// never used as a generic categorical color, and never color-alone: every badge
-// pairs the color with both an icon and a text label.
-const STATUS_CONFIG: Record<string, { color: string; icon: string; label: string }> = {
-  ok: { color: "var(--status-good)", icon: "✓", label: "OK" },
-  surplus: { color: "var(--status-warning)", icon: "▲", label: "Surplus" },
-  deficit: { color: "var(--status-critical)", icon: "✕", label: "Deficit" },
-  proposed: { color: "var(--text-muted)", icon: "○", label: "Proposed" },
-  pending_approval: { color: "var(--status-warning)", icon: "●", label: "Pending approval" },
-  approved: { color: "var(--status-good)", icon: "✓", label: "Approved" },
-  settled: { color: "var(--status-good)", icon: "✓", label: "Settled" },
-  rejected: { color: "var(--status-critical)", icon: "✕", label: "Rejected" },
-  donated: { color: "var(--status-serious)", icon: "♥", label: "Donated" },
-  withdrawn: { color: "var(--text-muted)", icon: "↺", label: "Withdrawn" },
+// Status colors are a reserved palette and never color-alone: each badge pairs color,
+// icon and a text label.
+const CONFIG: Record<string, { color: string; icon: string; label: string }> = {
+  OPEN: { color: "var(--status-warning)", icon: "●", label: "Open" },
+  PENDING: { color: "var(--status-warning)", icon: "●", label: "Pending" },
+  ACCEPTED: { color: "var(--status-good)", icon: "✓", label: "Accepted" },
+  COMPLETED: { color: "var(--status-good)", icon: "✓", label: "Completed" },
+  REJECTED: { color: "var(--status-critical)", icon: "✕", label: "Rejected" },
+  CANCELLED: { color: "var(--text-muted)", icon: "○", label: "Cancelled" },
+  CLOSED: { color: "var(--text-muted)", icon: "○", label: "Closed" },
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  const config = STATUS_CONFIG[status] ?? {
-    color: "var(--text-muted)",
-    icon: "?",
-    label: status,
-  };
+  const c = CONFIG[status] ?? { color: "var(--text-muted)", icon: "?", label: status };
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: config.color }}>
-      <span aria-hidden="true">{config.icon}</span>
-      {config.label}
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium" style={{ color: c.color }}>
+      <span aria-hidden="true">{c.icon}</span>
+      {c.label}
+    </span>
+  );
+}
+
+export function UrgencyBadge({ urgency }: { urgency: string }) {
+  if (urgency !== "SOS") return <span className="text-sm text-[var(--text-secondary)]">Normal</span>;
+  return (
+    <span className="inline-flex items-center gap-1 rounded bg-[var(--status-critical)] px-1.5 py-0.5 text-xs font-bold text-white">
+      <span aria-hidden="true">⚠</span> SOS
     </span>
   );
 }

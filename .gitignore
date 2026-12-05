@@ -17,3 +17,7 @@ next-env.d.ts
 
 # OS cruft
 .DS_Store
+
+# Rendered k8s manifests with real secrets (scripts/render-k8s.sh)
+k8s/rendered/
+k8s/rendered.tar.gz

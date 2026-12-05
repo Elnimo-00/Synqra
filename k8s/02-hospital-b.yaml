@@ -35,7 +35,9 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: pgvector/pgvector:pg16
+          # pgvector pre-loaded with this hospital's inventory embeddings (hospital-db/); loads on first
+          # boot of an empty PVC only.
+          image: YOUR_DOCKERHUB_USERNAME/hospital-db:hospital-b
           env:
             - {name: POSTGRES_USER, value: "rag"}
             - name: POSTGRES_PASSWORD
@@ -98,8 +100,9 @@ spec:
           ports:
             - containerPort: 8000
           resources:
-            requests: {cpu: "50m", memory: "128Mi"}
-            limits: {cpu: "250m", memory: "256Mi"}
+            # LlamaIndex + Voyage client idle at ~235 MiB (measured locally); 256Mi would OOM on a query.
+            requests: {cpu: "50m", memory: "320Mi"}
+            limits: {cpu: "500m", memory: "640Mi"}
           livenessProbe:
             httpGet: {path: /health, port: 8000}
             initialDelaySeconds: 10

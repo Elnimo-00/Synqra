@@ -12,6 +12,7 @@ services:
 
   rag-hospital-a:
     build: .
+    image: equilibrium/rag-service:latest  # same tag local-stack.sh builds/runs for b and c
     env_file: .env
     environment:
       HOSPITAL_ID: hospital-a

@@ -1,0 +1,14 @@
+# EKS Auto Mode ships no default StorageClass; without one every PVC (the hospital and central
+# Postgres disks) stays Pending forever. gp3 EBS, encrypted, created in the AZ of the pod that
+# first uses it. Only for EKS -- k3s has its own local-path default (render-k8s.sh --eks adds this).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: auto-ebs-sc
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "true"
+provisioner: ebs.csi.eks.amazonaws.com
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  type: gp3
+  encrypted: "true"

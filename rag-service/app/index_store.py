@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from llama_index.core import Document, VectorStoreIndex
+from llama_index.core.vector_stores import ExactMatchFilter, MetadataFilters
 from llama_index.embeddings.voyageai import VoyageEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
 
@@ -77,8 +78,15 @@ def ingest_documents(documents: list[Document]) -> int:
     return len(documents)
 
 
-def query_similar(text: str, top_k: int = 5) -> list[dict]:
-    retriever = index.as_retriever(similarity_top_k=top_k)
+def query_similar(text: str, top_k: int = 5, filters: dict[str, str] | None = None) -> list[dict]:
+    # filters: exact-match on metadata keys, e.g. {"source_filename": "central-inventory"} so
+    # rows from older CSV uploads (no inventory_id) don't take up top_k slots.
+    kwargs = {}
+    if filters:
+        kwargs["filters"] = MetadataFilters(
+            filters=[ExactMatchFilter(key=k, value=v) for k, v in filters.items()]
+        )
+    retriever = index.as_retriever(similarity_top_k=top_k, **kwargs)
     nodes = retriever.retrieve(text)
     return [
         {

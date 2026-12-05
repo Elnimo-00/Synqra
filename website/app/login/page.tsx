@@ -2,80 +2,75 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { btnPrimary, input } from "@/components/AppShell";
+
+const DEMO = [
+  ["hospital-a-manager", "Northside General"],
+  ["hospital-b-manager", "Riverside Medical"],
+  ["hospital-c-manager", "Lakeview Community"],
+];
 
 export default function LoginPage() {
+  const { login } = useAuth();
+  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const { login } = useAuth();
-  const router = useRouter();
+  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    setBusy(true);
     setError(null);
-    setSubmitting(true);
     try {
       const res = await api.login(username, password);
-      login(res.token, res.role, res.hospital_id);
-      router.replace(res.role === "admin" ? "/admin" : "/hospital");
+      if (!res.user.hospital_id) {
+        setError("This portal is for hospital accounts.");
+        return;
+      }
+      login(res.token, res.user);
+      router.replace("/dashboard");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Login failed");
+      setError((err as Error).message);
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
   return (
-    <main className="mx-auto mt-24 w-full max-w-sm px-4">
-      <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
-        Equilibrium
-      </h1>
-      <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
-        Sign in as a hospital or as admin.
-      </p>
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3">
-        <input
-          className="rounded-md border px-3 py-2 text-sm outline-none"
-          style={{
-            borderColor: "var(--border)",
-            background: "var(--surface-1)",
-            color: "var(--text-primary)",
-          }}
-          placeholder="username (e.g. hospital-a, admin)"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete="username"
-        />
-        <input
-          className="rounded-md border px-3 py-2 text-sm outline-none"
-          style={{
-            borderColor: "var(--border)",
-            background: "var(--surface-1)",
-            color: "var(--text-primary)",
-          }}
-          placeholder="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-        />
-        {error && (
-          <p className="text-sm" style={{ color: "var(--status-critical)" }}>
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
-          style={{ background: "var(--accent)" }}
-        >
-          {submitting ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-    </main>
+    <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 text-center">
+          <div className="text-sm font-semibold uppercase tracking-wider text-[var(--accent)]">Equilibrium</div>
+          <h1 className="mt-1 text-2xl font-semibold">Hospital sign in</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Share supplies with nearby hospitals</p>
+        </div>
+        <form onSubmit={submit} className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-6">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Username</span>
+            <input className={input} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Password</span>
+            <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </label>
+          {error && <p className="text-sm text-[var(--status-critical)]">{error}</p>}
+          <button className={`${btnPrimary} w-full py-2`} disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+        <div className="mt-4 rounded-lg border border-dashed border-[var(--border)] p-4 text-xs text-[var(--text-secondary)]">
+          <div className="mb-2 font-medium">Demo accounts (password <code>equilibrium-demo</code>)</div>
+          {DEMO.map(([u, name]) => (
+            <button key={u} type="button" onClick={() => setUsername(u)} className="block w-full py-0.5 text-left hover:text-[var(--accent)]">
+              <code>{u}</code> — {name}
+            </button>
+          ))}
+          <div className="mt-1">…or <code>hospital-a-requester</code> etc. for request-only access.</div>
+        </div>
+      </div>
+    </div>
   );
 }

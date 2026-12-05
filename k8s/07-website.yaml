@@ -1,0 +1,58 @@
+# Hospital website: static Next.js export served by nginx, which proxies /api and /auth to
+# backend-api inside the cluster (same origin -> no CORS, no API URL baked into the image).
+# Exposed on port 80 of every node through k3s's bundled Traefik ingress: http://<node public IP>/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: website
+  namespace: central
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: website}
+  template:
+    metadata:
+      labels: {app: website}
+    spec:
+      containers:
+        - name: website
+          image: YOUR_DOCKERHUB_USERNAME/website:latest
+          env:
+            - {name: PORT, value: "8080"}
+            - {name: BACKEND_URL, value: "http://backend-api.central.svc.cluster.local:8000"}
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: {cpu: "20m", memory: "32Mi"}
+            limits: {cpu: "200m", memory: "128Mi"}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: website
+  namespace: central
+spec:
+  selector: {app: website}
+  ports:
+    - {port: 80, targetPort: 8080}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: website
+  namespace: central
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: website, port: {number: 80}}
