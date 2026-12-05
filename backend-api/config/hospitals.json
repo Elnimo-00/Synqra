@@ -1,0 +1,5 @@
+[
+  {"id": "hospital-a", "name": "Hospital A", "rag_url": "http://rag-hospital-a:8000"},
+  {"id": "hospital-b", "name": "Hospital B", "rag_url": "http://rag-hospital-b:8000"},
+  {"id": "hospital-c", "name": "Hospital C", "rag_url": "http://rag-hospital-c:8000"}
+]
