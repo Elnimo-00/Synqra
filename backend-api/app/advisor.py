@@ -1,8 +1,8 @@
-"""Accept advisor: should this hospital accept an incoming request?
+"""Accept advisor ("Analytical Amy"): should this hospital accept an incoming request?
 
-The recommendation comes from rules (deterministic, testable); Claude only turns the facts into one
-or two plain sentences. Without ANTHROPIC_API_KEY, or if the call fails, a template sentence is used.
-Explanations are cached per request + facts, so the frontend polling the endpoint costs one Claude
+The recommendation comes from rules (deterministic, testable); the LLM only turns the facts into one
+or two plain sentences. Without OPENAI_API_KEY, or if the call fails, a template sentence is used.
+Explanations are cached per request + facts, so the frontend polling the endpoint costs one LLM
 call per change, not per poll.
 
 Recommendations: ACCEPT, CONSIDER_DECLINING, DECLINE, NONE (already answered / closed).
@@ -97,7 +97,7 @@ async def advise(pool, request_id: int, hospital_id: str) -> dict | None:
            f["competing_requests"], f["signal"])
     if rec != "NONE" and llm.enabled():
         if key in _cache:
-            explanation, source = _cache[key], "claude"
+            explanation, source = _cache[key], "ai"
         else:
             try:
                 facts = {k: f[k] for k in ("item", "unit", "quantity", "urgency", "hours_left", "requester",
@@ -109,7 +109,7 @@ async def advise(pool, request_id: int, hospital_id: str) -> dict | None:
                 )
                 text = llm.final_text(resp)
                 if text:
-                    explanation, source = text, "claude"
+                    explanation, source = text, "ai"
                     _cache[key] = text
             except Exception as e:  # noqa: BLE001 -- advice degrades to the rule text
                 log.warning("advisor LLM call failed, using rules text: %r", e)

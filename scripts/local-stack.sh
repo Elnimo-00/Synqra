@@ -3,7 +3,7 @@
 # pre-loaded pgvector image, no volume -- every `up` starts from the snapshot) + a RAG service
 # (8001-8003); central Postgres (5433, persistent; `reset` reseeds it), backend-api (8000), website (3000).
 # Agents run from the backend-api image: the shortage watcher (eq-watcher) starts with `up`; the
-# outbreak scout (Claude + web search, ~$0.20/run) only with `$0 scout` (runs once at start, then every 6h).
+# outbreak scout (OpenAI + web search) only with `$0 scout` (runs once at start, then every 6h).
 # Usage: scripts/local-stack.sh up | down | build | reset | scout | status
 # Needs images built first (`build`). Peak ~2.6 GB RAM running; build one image at a time.
 set -euo pipefail
@@ -45,7 +45,7 @@ reset)
 scout)
   D "docker rm -f eq-scout" >/dev/null 2>&1 || true
   D "docker run -d --name eq-scout --network host --env-file backend-api/.env equilibrium/backend-api:latest python -m app.scout" >/dev/null
-  echo "Outbreak scout started (one Claude + web search run now, then every 6h). Logs: docker logs -f eq-scout"
+  echo "Outbreak scout started (one OpenAI + web search run now, then every 6h). Logs: docker logs -f eq-scout"
   ;;
 down)
   D "docker rm -f $NAMES" >/dev/null 2>&1 || true

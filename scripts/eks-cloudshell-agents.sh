@@ -1,18 +1,18 @@
 # All three agents on EKS: shortage watcher, accept advisor (inside backend-api), outbreak scout.
 # Prereq (Kali VM): push the backend-api image that contains them:
 #   docker tag equilibrium/backend-api:latest elnimo9/backend-api:latest && docker push elnimo9/backend-api:latest
-# You need an Anthropic API key from the Claude Console org that holds your credit.
+# You need an OpenAI API key (platform.openai.com) with credit on it.
 
-# ---------- BLOCK A1 (CloudShell): Anthropic key -> secret ----------
-read -s -p "Paste your Anthropic API key, then Enter: " AKEY; echo
-grep -v '^ANTHROPIC_API_KEY=' ~/eq-secrets.env > ~/eq-secrets.tmp; printf 'ANTHROPIC_API_KEY=%s\n' "$AKEY" >> ~/eq-secrets.tmp; mv ~/eq-secrets.tmp ~/eq-secrets.env; chmod 600 ~/eq-secrets.env
-source ~/eq-secrets.env; echo "key length: ${#ANTHROPIC_API_KEY} (must not be 0)"
-kubectl -n central create secret generic agent-secrets --from-literal=ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+# ---------- BLOCK A1 (CloudShell): OpenAI key -> secret ----------
+read -s -p "Paste your OpenAI API key, then Enter: " AKEY; echo
+grep -v '^OPENAI_API_KEY=' ~/eq-secrets.env > ~/eq-secrets.tmp; printf 'OPENAI_API_KEY=%s\n' "$AKEY" >> ~/eq-secrets.tmp; mv ~/eq-secrets.tmp ~/eq-secrets.env; chmod 600 ~/eq-secrets.env
+source ~/eq-secrets.env; echo "key length: ${#OPENAI_API_KEY} (must not be 0)"
+kubectl -n central create secret generic agent-secrets --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # ---------- BLOCK A2 (CloudShell): new image + advisor key + watcher + scout ----------
 kubectl -n central set env deploy/backend-api --from=secret/agent-secrets
-kubectl -n central set env deploy/backend-api ANTHROPIC_MODEL=claude-sonnet-5-5
+kubectl -n central set env deploy/backend-api OPENAI_MODEL=gpt-5
 kubectl -n central rollout restart deploy/backend-api
 kubectl -n central rollout status deploy/backend-api --timeout=300s     # new tables: par_levels, suggestions, demand_signals
 kubectl -n central apply -f - <<'YAML'
@@ -53,9 +53,9 @@ spec:
           env:
             - name: CENTRAL_DATABASE_URL
               valueFrom: {secretKeyRef: {name: central-secrets, key: CENTRAL_DATABASE_URL}}
-            - name: ANTHROPIC_API_KEY
-              valueFrom: {secretKeyRef: {name: agent-secrets, key: ANTHROPIC_API_KEY}}
-            - {name: ANTHROPIC_MODEL, value: claude-sonnet-5-5}
+            - name: OPENAI_API_KEY
+              valueFrom: {secretKeyRef: {name: agent-secrets, key: OPENAI_API_KEY}}
+            - {name: OPENAI_MODEL, value: gpt-5}
             - {name: SCOUT_INTERVAL_SECONDS, value: "43200"}   # 12h; ~$0.20 per run
           resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {cpu: 300m, memory: 384Mi}}
 YAML

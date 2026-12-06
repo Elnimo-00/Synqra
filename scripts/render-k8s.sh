@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes deployable manifests to k8s/rendered/ (gitignored -- contains real secrets):
 # Docker Hub username filled in, CHANGE_ME_* replaced. Keys come from the local .env files
-# (VOYAGE from rag-service/.env; ANTHROPIC/TAVILY from backend-api/.env if present);
+# (VOYAGE from rag-service/.env; OPENAI from backend-api/.env if present);
 # DB passwords, SERVICE_API_KEY and JWT_SECRET are generated fresh.
 # --eks: also skip the website (07), add the EKS Auto Mode StorageClass, and pack everything into
 #        k8s/rendered.tar.gz (one file to upload to AWS CloudShell).
@@ -19,8 +19,7 @@ envval() { grep -s "^$2=" "$1" | head -1 | cut -d= -f2-; }
 rand() { python3 -c 'import secrets; print(secrets.token_hex(24))'; }
 export DH="$USER_NAME"
 export VOYAGE=$(envval rag-service/.env VOYAGE_API_KEY)
-export ANTHROPIC=$(envval backend-api/.env ANTHROPIC_API_KEY)
-export TAVILY=$(envval backend-api/.env TAVILY_API_KEY)
+export OPENAI=$(envval backend-api/.env OPENAI_API_KEY)
 export PG_CENTRAL=$(rand) PG_A=$(rand) PG_B=$(rand) PG_C=$(rand) SHARED=$(rand) JWT=$(rand)
 [ -n "$VOYAGE" ] || { echo "VOYAGE_API_KEY missing in rag-service/.env"; exit 1; }
 rm -rf k8s/rendered && mkdir -p k8s/rendered
@@ -36,7 +35,7 @@ for old, new in [
     ("CHANGE_ME_PG_PASSWORD_C", e["PG_C"]), ("CHANGE_ME_PG_PASSWORD", e["PG_CENTRAL"]),
     ("CHANGE_ME_SHARED_SECRET", e["SHARED"]), ("CHANGE_ME_LONG_RANDOM_STRING", e["JWT"]),
     ("CHANGE_ME_VOYAGE_KEY", e["VOYAGE"]),
-    ("CHANGE_ME_ANTHROPIC_KEY", e["ANTHROPIC"] or "unused"), ("CHANGE_ME_TAVILY_KEY", e["TAVILY"] or "unused"),
+    ("CHANGE_ME_OPENAI_KEY", e["OPENAI"] or "unused"),
 ]:
     s = s.replace(old, new)
 assert "CHANGE_ME" not in s and "YOUR_DOCKERHUB" not in s, sys.argv[1]

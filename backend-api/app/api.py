@@ -594,7 +594,7 @@ async def set_par_level(item_id: int, body: ParPatch, current: CurrentUser = Dep
 
 @router.get("/incoming-requests/{request_id}/advice")
 async def accept_advice(request_id: int, current: CurrentUser = Depends(manager)) -> dict:
-    """Should my hospital accept this incoming request? Rules decide, Claude explains."""
+    """Should my hospital accept this incoming request? Rules decide, the LLM explains."""
     from .advisor import advise
 
     out = await advise(await get_pool(), request_id, current.hospital_id)
@@ -663,7 +663,7 @@ async def end_signal(signal_id: int, current: CurrentUser = Depends(admin)) -> d
 
 @router.post("/admin/scout/run")
 async def run_scout_now(current: CurrentUser = Depends(admin)) -> dict:
-    """Run one outbreak-scout cycle now (Claude + web search; ~30-90 s, costs one cycle)."""
+    """Run one outbreak-scout cycle now (OpenAI + web search; ~30-90 s, costs one cycle)."""
     from .scout import run_once
 
     try:

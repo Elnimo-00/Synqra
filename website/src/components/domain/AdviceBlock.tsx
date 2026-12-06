@@ -11,7 +11,7 @@ const LOOK: Record<Recommendation, { label: string; tone: string; icon: typeof S
   NONE: { label: "Already handled", tone: "neutral", icon: CircleCheck },
 };
 
-/** Accept advisor: rules pick the recommendation, Claude (or the rules) explain it. Load per opened request. */
+/** Accept advisor: rules pick the recommendation, the LLM (or the rules) explain it. Load per opened request. */
 export function AdviceBlock({ requestId }: { requestId: number }) {
   const { accessToken } = useAuth();
   const query = useQuery({ queryKey: ["advice", requestId], queryFn: () => agentsApi.advice(accessToken ?? "", requestId), enabled: Boolean(accessToken), staleTime: 15_000 });
@@ -21,7 +21,7 @@ export function AdviceBlock({ requestId }: { requestId: number }) {
   const look = LOOK[a.recommendation];
   const Icon = look.icon;
   return <div className={`advice advice--${look.tone}`}>
-    <div className="advice__head"><Icon aria-hidden="true" /><strong>{look.label}</strong><span className="advice__src" title={a.source === "claude" ? "Explanation written by Claude" : "Claude unavailable; rule-based explanation"}><Sparkles aria-hidden="true" />{a.source === "claude" ? "AI advisor" : "Advisor"}</span></div>
+    <div className="advice__head"><Icon aria-hidden="true" /><strong>{look.label}</strong><span className="advice__src" title={a.source === "ai" ? "Explanation written by the AI advisor" : "AI unavailable; rule-based explanation"}><Sparkles aria-hidden="true" />{a.source === "ai" ? "AI advisor" : "Advisor"}</span></div>
     <p>{a.explanation}</p>
     {a.recommendation !== "NONE" && <div className="advice__facts">
       <span>Stock after: <b>{(a.facts.my_stock - a.facts.quantity).toLocaleString()}</b>{a.facts.my_target != null && <> / target {a.facts.my_target.toLocaleString()}</>}</span>

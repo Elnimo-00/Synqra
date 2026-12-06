@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synqra AWS architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, exact; an engineer's reference sheet for a hospital-supply system.
+   IDEA: a medicine-box label: the page is cut into flat rectangles, each holding one fact set.
+   PICTURE: a full AWS architecture diagram (AWS group boundaries + service icons), large, first screen.
+   COLOUR and TYPE: white, emerald #00a86b header block, pale pink #ffd6e0 flow block, black ink; Schibsted Grotesk.
+   LAYOUT: emerald title block, diagram band at full width, legend row, pink flow block, component table. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#e8f3ee);--mute:light-dark(#4a4f4c,#9fb3a9);
+--em:#00a86b;--pink:light-dark(#ffd6e0,#3a1724);--line:light-dark(#d9ded9,#1f3a2d);--sub:light-dark(#f2f6e8,#122015);--card:light-dark(#fff,#071c12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--em);color:#04140d;padding-bottom:clamp(24px,3vw,40px)}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 12px;text-wrap:balance;max-width:22ch}
+header p{margin:0;max-width:68ch;font-size:17px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:22px 0 0;padding:14px 0 0;border-top:2px solid #04140d;list-style:none}
+.facts li{white-space:nowrap}.facts b{font-weight:800}
+h2{font-size:28px;line-height:1.1;margin:0 0 14px;font-weight:800}
+.diagram{padding-top:clamp(20px,3vw,40px)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+svg.arch{display:block;width:100%;min-width:960px;height:auto;color:var(--ink);font-family:"Schibsted Grotesk",system-ui,sans-serif}
+figcaption{color:var(--mute);margin-top:10px;max-width:80ch;font-size:15px}
+.t{font-size:12.5px;fill:currentColor;text-anchor:middle;font-weight:700}
+.s{font-size:11px;fill:var(--mute);text-anchor:middle}
+.g{font-size:12.5px;font-weight:700}
+.al{font-size:11px;fill:var(--mute)}
+.req{stroke:currentColor;stroke-width:1.8;fill:none}
+.agt{stroke:#e7157b;stroke-width:1.8;fill:none;stroke-dasharray:6 4}
+.out{stroke:var(--mute);stroke-width:1.6;fill:none;stroke-dasharray:2 4;stroke-linecap:round}
+.sto{stroke:#7aa116;stroke-width:1.8;fill:none}
+.legend{display:flex;flex-wrap:wrap;gap:10px 28px;margin:18px 0 0;padding:0;list-style:none;font-size:14px}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend svg{width:46px;height:10px;flex:none}
+.flow{background:var(--pink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 48px}
+ol{margin:0;padding-left:1.3em}ol li{margin:0 0 10px;max-width:62ch}
+.note{border-left:3px solid var(--ink);padding:2px 0 2px 14px;margin:0 0 14px;max-width:60ch}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap}
+code{font-size:.92em;overflow-wrap:anywhere}
+footer.band{padding-top:0;color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Synqra on AWS: one EKS cluster, three hospitals</h1>
+<p>Hospital staff use one public load balancer. Behind it, a single EKS Auto Mode cluster runs each hospital's search service and database in its own namespace. A central namespace holds the website, the API, the agents and the database that stores stock levels.</p>
+<ul class="facts">
+<li><b>Region</b> us-east-2 (Ohio)</li><li><b>Cluster</b> equilibrium, EKS Auto Mode</li><li><b>Nodes</b> 2 × EC2</li><li><b>Deployments</b> 11, in 4 namespaces</li><li><b>Volumes</b> 4 × EBS gp3</li><li><b>Images</b> Docker Hub elnimo9/*</li>
+</ul>
+</div></header>
+
+<section class="band diagram"><div class="wrap">
+<div class="scroll">
+<figure>
+<svg class="arch" viewBox="0 0 1440 990" role="img" aria-label="AWS architecture: users reach a Network Load Balancer in us-east-2, which serves the website pods in an EKS Auto Mode cluster. The website proxies to backend-api, which uses central Postgres and queries each hospital's RAG service in its own namespace. Agents write to central Postgres and call the OpenAI API. RAG pods call Voyage AI for embeddings. Images come from Docker Hub.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e7157b"/></marker>
+<marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7aa116"/></marker>
+<marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d8a83"/></marker>
+<!-- AWS-style resource icons: 56px rounded tiles in AWS category colours, white glyphs -->
+<symbol id="i-nlb" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#8c4fff"/><g fill="none" stroke="#fff" stroke-width="2.4"><circle cx="20" cy="28" r="8"/><path d="M28 28h10M28 26l10-10M28 30l10 10"/></g><g fill="#fff"><circle cx="41" cy="16" r="3.5"/><circle cx="41" cy="28" r="3.5"/><circle cx="41" cy="40" r="3.5"/></g></symbol>
+<symbol id="i-pod" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#ed7100"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M28 12l14 7v16l-14 8-14-8V19z"/><path d="M14 19l14 8 14-8M28 27v16"/></g></symbol>
+<symbol id="i-db" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#c925d1"/><g fill="none" stroke="#fff" stroke-width="2.4"><ellipse cx="28" cy="16" rx="13" ry="5"/><path d="M15 16v24c0 2.8 5.8 5 13 5s13-2.2 13-5V16M15 28c0 2.8 5.8 5 13 5s13-2.2 13-5"/></g></symbol>
+<symbol id="i-ebs" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#7aa116"/><g fill="none" stroke="#fff" stroke-width="2.4"><rect x="13" y="13" width="30" height="9" rx="2"/><rect x="13" y="24" width="30" height="9" rx="2"/><rect x="13" y="35" width="30" height="9" rx="2"/></g></symbol>
+<symbol id="i-ec2" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#ed7100"/><g fill="none" stroke="#fff" stroke-width="2.4"><rect x="17" y="17" width="22" height="22" rx="2"/><path d="M22 17v-6M28 17v-6M34 17v-6M22 45v-6M28 45v-6M34 45v-6M17 22h-6M17 28h-6M17 34h-6M45 22h-6M45 28h-6M45 34h-6"/></g></symbol>
+<symbol id="i-eks" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#ed7100"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"><path d="M28 9l17 10v18L28 47 11 37V19z"/><path d="M23 19v18M23 28l9-9M25 27l8 10"/></g></symbol>
+<symbol id="i-shell" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#e7157b"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="14" width="36" height="28" rx="3"/><path d="M17 23l6 5-6 5M27 34h10"/></g></symbol>
+<symbol id="i-budget" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#7aa116"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><circle cx="28" cy="28" r="15"/><path d="M33 21.5c-1.5-1.4-3.2-2-5-2-3 0-5 1.6-5 4s2.4 3.3 5 4 5 1.7 5 4.2-2 4-5 4c-2 0-3.8-.7-5.2-2.2M28 16.5v3M28 36.7v3"/></g></symbol>
+<symbol id="i-users" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#232f3e"/><g fill="none" stroke="#fff" stroke-width="2.4"><circle cx="22" cy="21" r="6"/><path d="M10 42c0-7 5.4-11 12-11s12 4 12 11"/><circle cx="37" cy="23" r="5"/><path d="M36 32c6 0 10 3.5 10 9"/></g></symbol>
+<symbol id="i-reg" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#5a6b7b"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M12 22l16-8 16 8-16 8z"/><path d="M12 30l16 8 16-8M12 38l16 8 16-8"/></g></symbol>
+<symbol id="i-vec" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#5a6b7b"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M14 42L40 16M14 42l28 2M14 42l6-28"/></g><g fill="#fff"><circle cx="40" cy="16" r="3.2"/><circle cx="42" cy="44" r="3.2"/><circle cx="20" cy="14" r="3.2"/></g></symbol>
+<symbol id="i-ai" viewBox="0 0 56 56"><rect width="56" height="56" rx="6" fill="#5a6b7b"/><g fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M28 11c1.5 9 7 15.5 17 17-10 1.5-15.5 8-17 17-1.5-9-7-15.5-17-17 10-1.5 15.5-8 17-17z"/></g></symbol>
+<!-- small group corner badges -->
+<symbol id="b-cloud" viewBox="0 0 28 28"><rect width="28" height="28" fill="#232f3e"/><path d="M8 19h12.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1.3A4 4 0 0 0 8 19z" fill="none" stroke="#fff" stroke-width="1.6"/></symbol>
+<symbol id="b-region" viewBox="0 0 28 28"><rect width="28" height="28" fill="#00a4a6"/><path d="M9 21V7M9 8h11l-3 3.5 3 3.5H9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+<symbol id="b-vpc" viewBox="0 0 28 28"><rect width="28" height="28" fill="#8c4fff"/><path d="M8 18h12.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1.3A4 4 0 0 0 8 18z" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="11.5" y="13" width="5" height="4" fill="#fff"/></symbol>
+<symbol id="b-sub" viewBox="0 0 28 28"><rect width="28" height="28" fill="#7aa116"/><rect x="9" y="12" width="10" height="8" rx="1" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M11 12V9.5a3 3 0 0 1 6 0" fill="none" stroke="#fff" stroke-width="1.6"/></symbol>
+</defs>
+
+<!-- ===== group boundaries ===== -->
+<rect x="170" y="20" width="1080" height="950" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<use href="#b-cloud" x="170" y="20" width="28" height="28"/>
+<text x="208" y="39" class="g" fill="currentColor">AWS Cloud</text>
+
+<rect x="190" y="64" width="920" height="890" fill="none" stroke="#00a4a6" stroke-width="1.5" stroke-dasharray="6 4"/>
+<use href="#b-region" x="190" y="64" width="28" height="28"/>
+<text x="228" y="83" class="g" fill="#00a4a6">Region us-east-2 (Ohio)</text>
+
+<rect x="210" y="104" width="880" height="840" fill="none" stroke="#8c4fff" stroke-width="1.5"/>
+<use href="#b-vpc" x="210" y="104" width="28" height="28"/>
+<text x="248" y="123" class="g" fill="#8c4fff">Default VPC</text>
+
+<rect x="230" y="144" width="840" height="790" fill="var(--sub)" stroke="#7aa116" stroke-width="1"/>
+<use href="#b-sub" x="230" y="144" width="28" height="28"/>
+<text x="268" y="163" class="g" fill="#7aa116">Public subnets, 2 AZs</text>
+<text x="420" y="163" class="al">nodes have outbound internet; node security group blocks inbound</text>
+
+<rect x="340" y="184" width="710" height="726" rx="4" fill="var(--card)" stroke="#ed7100" stroke-width="1.5"/>
+<use href="#i-eks" x="340" y="184" width="28" height="28"/>
+<text x="378" y="203" class="g" fill="#ed7100">Amazon EKS: cluster equilibrium (Auto Mode, k8s 1.37)</text>
+<use href="#i-ec2" x="880" y="190" width="18" height="18"/>
+<text x="904" y="203" class="al">2 × EC2 nodes, managed</text>
+
+<!-- namespace central -->
+<rect x="360" y="222" width="670" height="300" rx="4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/>
+<text x="372" y="240" class="g" fill="currentColor">namespace central</text>
+
+<!-- hospital namespaces -->
+
+<rect x="360" y="548" width="210" height="290" rx="4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/>
+
+<rect x="590" y="548" width="210" height="290" rx="4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/>
+<rect x="820" y="548" width="210" height="290" rx="4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/>
+<text x="558" y="566" class="g" fill="currentColor" text-anchor="end">namespace hospital-a</text>
+<text x="788" y="566" class="g" fill="currentColor" text-anchor="end">namespace hospital-b</text>
+<text x="1018" y="566" class="g" fill="currentColor" text-anchor="end">namespace hospital-c</text>
+<text x="558" y="581" class="al" text-anchor="end">only central → :8000</text>
+<text x="788" y="581" class="al" text-anchor="end">only central → :8000</text>
+<text x="1018" y="581" class="al" text-anchor="end">only central → :8000</text>
+
+<!-- ===== arrows (drawn under icons) ===== -->
+<!-- user path -->
+<path class="req" d="M106 290H248" marker-end="url(#ah)"/>
+<text x="138" y="282" class="s">HTTP</text>
+<path class="req" d="M306 290H388" marker-end="url(#ah)"/>
+<path class="req" d="M446 290H558" marker-end="url(#ah)"/>
+<text x="502" y="282" class="s">/api, /auth</text>
+<!-- backend to central postgres -->
+<path class="req" d="M600 358V438H728" marker-end="url(#ah)"/>
+<text x="664" y="431" class="s">SQL</text>
+<!-- backend to RAG fan-out -->
+<path class="req" d="M576 358V532"/>
+<path class="req" d="M418 532H878"/>
+<path class="req" d="M418 532V610" marker-end="url(#ah)"/>
+<path class="req" d="M648 532V610" marker-end="url(#ah)"/>
+<path class="req" d="M878 532V610" marker-end="url(#ah)"/>
+<text x="584" y="502" class="s" style="text-anchor:start">POST /query :8000</text>
+<!-- rag to its own pg -->
+<path class="req" d="M446 640H492" marker-end="url(#ah)"/>
+<path class="req" d="M676 640H722" marker-end="url(#ah)"/>
+<path class="req" d="M906 640H952" marker-end="url(#ah)"/>
+<!-- storage -->
+<path class="sto" d="M786 438H868" marker-end="url(#ahg)"/>
+<path class="sto" d="M522 706V728" marker-end="url(#ahg)"/>
+<path class="sto" d="M752 706V728" marker-end="url(#ahg)"/>
+<path class="sto" d="M982 706V728" marker-end="url(#ahg)"/>
+<!-- agents -->
+<path class="agt" d="M758 358V408" marker-end="url(#ahp)"/>
+<path class="agt" d="M928 358V382H776V408" marker-end="url(#ahp)"/>
+<path class="agt" d="M588 262V246H1270V276H1288" marker-end="url(#ahp)"/>
+<path class="agt" d="M956 300H1288" marker-end="url(#ahp)"/>
+<text x="1180" y="239" class="s">Analytical Amy</text>
+<text x="1180" y="293" class="s">Paranoid Pete + web search</text>
+<!-- egress -->
+<path class="out" d="M1050 498H1288" marker-end="url(#ahm)"/>
+<text x="1180" y="490" class="s">image pulls</text>
+<path class="out" d="M418 708V872H1318V818" marker-end="url(#ahm)"/>
+<path class="out" d="M648 708V872"/>
+<path class="out" d="M878 708V872"/>
+<text x="1180" y="864" class="s">embed queries</text>
+<!-- operator -->
+<path class="req" d="M1152 408H1052" marker-end="url(#ah)"/>
+<text x="1131" y="400" class="s">kubectl</text>
+
+<!-- ===== icons ===== -->
+<use href="#i-users" x="50" y="262" width="56" height="56"/>
+<text x="78" y="336" class="t">Hospital staff</text><text x="78" y="350" class="s">browser</text>
+
+<use href="#i-nlb" x="250" y="262" width="56" height="56"/>
+<text x="278" y="336" class="t">NLB</text><text x="278" y="350" class="s">public, :80</text>
+
+<use href="#i-pod" x="390" y="262" width="56" height="56"/>
+<text x="418" y="336" class="t">website ×2</text><text x="418" y="350" class="s">nginx, React build</text>
+
+<use href="#i-pod" x="560" y="262" width="56" height="56"/>
+<text x="588" y="336" class="t">backend-api</text><text x="588" y="350" class="s">+ Analytical Amy</text>
+
+<use href="#i-pod" x="730" y="262" width="56" height="56"/>
+<text x="758" y="336" class="t">Stockroom Sam</text><text x="758" y="350" class="s">shortage-watcher</text>
+
+<use href="#i-pod" x="900" y="262" width="56" height="56"/>
+<text x="928" y="336" class="t">Paranoid Pete</text><text x="928" y="350" class="s">outbreak-scout</text>
+
+<use href="#i-db" x="730" y="410" width="56" height="56"/>
+<text x="758" y="484" class="t">postgres-central</text><text x="758" y="498" class="s">stock, requests</text>
+
+<use href="#i-ebs" x="870" y="410" width="56" height="56"/>
+<text x="898" y="484" class="t">EBS gp3</text><text x="898" y="498" class="s">2 GiB</text>
+
+<!-- per hospital: rag, pg, ebs -->
+<use href="#i-pod" x="390" y="612" width="56" height="56"/><text x="418" y="686" class="t">rag-hospital-a</text><text x="418" y="700" class="s">FastAPI, LlamaIndex</text>
+<use href="#i-db" x="494" y="612" width="56" height="56"/><text x="522" y="686" class="t">pg-hospital-a</text><text x="522" y="700" class="s">pgvector</text>
+<use href="#i-ebs" x="494" y="730" width="56" height="56"/><text x="522" y="804" class="t">EBS gp3</text><text x="522" y="818" class="s">1 GiB</text>
+
+<use href="#i-pod" x="620" y="612" width="56" height="56"/><text x="648" y="686" class="t">rag-hospital-b</text><text x="648" y="700" class="s">FastAPI, LlamaIndex</text>
+<use href="#i-db" x="724" y="612" width="56" height="56"/><text x="752" y="686" class="t">pg-hospital-b</text><text x="752" y="700" class="s">pgvector</text>
+<use href="#i-ebs" x="724" y="730" width="56" height="56"/><text x="752" y="804" class="t">EBS gp3</text><text x="752" y="818" class="s">1 GiB</text>
+
+<use href="#i-pod" x="850" y="612" width="56" height="56"/><text x="878" y="686" class="t">rag-hospital-c</text><text x="878" y="700" class="s">FastAPI, LlamaIndex</text>
+<use href="#i-db" x="954" y="612" width="56" height="56"/><text x="982" y="686" class="t">pg-hospital-c</text><text x="982" y="700" class="s">pgvector</text>
+<use href="#i-ebs" x="954" y="730" width="56" height="56"/><text x="982" y="804" class="t">EBS gp3</text><text x="982" y="818" class="s">1 GiB</text>
+
+<!-- operations column (inside AWS Cloud, outside region) -->
+<use href="#i-shell" x="1152" y="380" width="56" height="56"/>
+<text x="1180" y="454" class="t">CloudShell</text><text x="1180" y="468" class="s">operator</text>
+
+<!-- outside AWS -->
+<text x="1318" y="226" class="s" font-weight="700">Outside AWS</text>
+<use href="#i-ai" x="1290" y="262" width="56" height="56"/>
+<text x="1318" y="336" class="t">OpenAI API</text><text x="1318" y="350" class="s">LLM + web search</text>
+<use href="#i-reg" x="1290" y="470" width="56" height="56"/>
+<text x="1318" y="544" class="t">Docker Hub</text><text x="1318" y="558" class="s">elnimo9/* images</text>
+<use href="#i-vec" x="1290" y="720" width="56" height="56"/>
+<text x="1318" y="794" class="t">Voyage AI</text><text x="1318" y="808" class="s">embeddings</text>
+</svg>
+<figcaption>Everything inside the orange box runs on two EC2 nodes that EKS Auto Mode manages. The only way in from the internet is the NLB. Each hospital's database sits behind its own RAG service: NetworkPolicies allow the central namespace to reach a hospital only on port 8000, and never its Postgres directly.</figcaption>
+</figure>
+</div>
+<ul class="legend">
+<li><svg viewBox="0 0 46 10"><path d="M0 5H46" class="req"/></svg>Request path and operator access</li>
+<li><svg viewBox="0 0 46 10"><path d="M0 5H46" class="agt"/></svg>Agents (Sam, Pete, Amy)</li>
+<li><svg viewBox="0 0 46 10"><path d="M0 5H46" class="out"/></svg>Outbound calls to services outside AWS</li>
+<li><svg viewBox="0 0 46 10"><path d="M0 5H46" class="sto"/></svg>Persistent volume</li>
+</ul>
+</div></section>
+
+<section class="band flow"><div class="wrap cols">
+<div>
+<h2>How a supply request moves</h2>
+<ol>
+<li>A requester at Hospital A posts a one-item request. The request goes from the browser through the NLB to a website pod, and nginx forwards <code>/api</code> to backend-api.</li>
+<li>backend-api finds hospitals within 50 km and calls each one's RAG service in parallel, using <code>POST /query</code> on port 8000.</li>
+<li>Each RAG pod embeds the query with Voyage AI and searches its own pgvector table. It returns inventory ids that match, never final quantities.</li>
+<li>backend-api checks each match against postgres-central (same item, enough stock) and stores the valid ones as targets.</li>
+<li>The first target hospital to accept wins. Accepting is one row-locked transaction that deducts stock exactly once.</li>
+</ol>
+</div>
+<div>
+<h2>What runs beside it</h2>
+<p class="note"><b>Stockroom Sam</b> (shortage-watcher) compares stock with par levels in central Postgres and proposes requests. Staff confirm them. It uses no LLM.</p>
+<p class="note"><b>Paranoid Pete</b> (outbreak-scout) asks the OpenAI API, with web search, for outbreak signals that raise par levels. It is scaled to 0 to save credit, and costs about $0.20 a run when on.</p>
+<p class="note"><b>Analytical Amy</b> (accept advisor) runs inside backend-api. Its rules pick accept or decline, and the LLM writes the one- or two-sentence reason.</p>
+<p class="note"><b>Caveat:</b> the NetworkPolicies are applied, but enforcement on Auto Mode has not been tested yet.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Deployments</h2>
+<table class="stack">
+<thead><tr><th>Deployment</th><th>Namespace</th><th>Image</th><th>Replicas</th><th>Storage</th><th>Talks to</th></tr></thead>
+<tbody>
+<tr><td>website</td><td>central</td><td><code>elnimo9/website</code></td><td class="n">2</td><td></td><td>backend-api (nginx proxy)</td></tr>
+<tr><td>backend-api</td><td>central</td><td><code>elnimo9/backend-api</code></td><td class="n">1</td><td></td><td>postgres-central, rag-hospital-*, OpenAI</td></tr>
+<tr><td>shortage-watcher (Sam)</td><td>central</td><td><code>elnimo9/backend-api</code></td><td class="n">1</td><td></td><td>postgres-central</td></tr>
+<tr><td>outbreak-scout (Pete)</td><td>central</td><td><code>elnimo9/backend-api</code></td><td class="n">0</td><td></td><td>postgres-central, OpenAI</td></tr>
+<tr><td>postgres-central</td><td>central</td><td><code>postgres:16</code></td><td class="n">1</td><td>EBS 2 GiB</td><td></td></tr>
+<tr><td>rag-hospital-a/b/c</td><td>hospital-a/b/c</td><td><code>elnimo9/rag-service</code></td><td class="n">1 each</td><td></td><td>its own pg, Voyage AI</td></tr>
+<tr><td>pg-hospital-a/b/c</td><td>hospital-a/b/c</td><td><code>elnimo9/hospital-db</code></td><td class="n">1 each</td><td>EBS 1 GiB each</td><td></td></tr>
+</tbody>
+</table>
+</div></section>
+<footer class="band"><div class="wrap">The icons are drawn in the style of AWS architecture icons. To edit the diagram with the official AWS shapes, import <code>docs/architecture/equilibrium-aws.drawio</code> from the repo into Lucidchart or draw.io.</div></footer>
+</body>
+</html>

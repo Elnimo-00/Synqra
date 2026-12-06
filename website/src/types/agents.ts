@@ -36,7 +36,7 @@ export interface Advice {
   recommendation: Recommendation;
   explanation: string;
   reasons: string[];
-  source: "claude" | "rules";
+  source: "ai" | "rules";
   facts: {
     quantity: number;
     urgency: string;

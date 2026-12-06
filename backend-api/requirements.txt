@@ -5,5 +5,5 @@ asyncpg
 httpx
 bcrypt
 pyjwt
-anthropic
+openai
 pypdf

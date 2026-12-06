@@ -20,7 +20,7 @@ For first-time setup see the [Deployment section of the README](README.md#deploy
 | `central` | `postgres-central` | 1 | 2 GiB EBS |
 | | `backend-api` | 1 | — |
 | | `shortage-watcher` (agent) | 1 | — |
-| | `outbreak-scout` (LLM agent) | **0** by choice, to save Anthropic credit | — |
+| | `outbreak-scout` (LLM agent) | **0** by choice, to save API credit | — |
 | | `website` (nginx + React) | 2 | — |
 
 Only the `website` Service is public, through a Network Load Balancer. Everything else is `ClusterIP`.

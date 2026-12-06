@@ -124,15 +124,15 @@ Par levels (role `inventory_manager`): `GET /api/v1/par-levels` → `[{ item, pa
 { "request_id": 3, "recommendation": "CONSIDER_DECLINING",
   "explanation": "I'd consider declining: filling it drops you from 60 to 20 bags, below your target of 50, and another hospital can cover it.",
   "reasons": ["Accepting leaves you 20 bags (target 50).", "1 other hospital(s) can also cover it."],
-  "source": "claude",
+  "source": "ai",
   "facts": { "quantity": 40, "urgency": "NORMAL", "hours_left": 47.5, "my_stock": 60, "my_target": 50,
              "others_can_cover": 1, "competing_requests": 0, "signal": null } }
 ```
-`recommendation` is one of `ACCEPT`, `CONSIDER_DECLINING`, `DECLINE` (not enough stock) or `NONE` (already answered or closed). Rules decide it. Claude writes `explanation` (`source: "claude"`). If Claude is unavailable, the explanation falls back to the joined rule reasons (`source: "rules"`). Answers are cached until the facts change, so polling is cheap. It can take 1–3 s the first time, so load it when a request is opened, not for the whole list.
+`recommendation` is one of `ACCEPT`, `CONSIDER_DECLINING`, `DECLINE` (not enough stock) or `NONE` (already answered or closed). Rules decide it. The LLM (OpenAI API) writes `explanation` (`source: "ai"`). If the LLM is unavailable, the explanation falls back to the joined rule reasons (`source: "rules"`). Answers are cached until the facts change, so polling is cheap. It can take 1–3 s the first time, so load it when a request is opened, not for the whole list.
 
 ## Outbreak alerts (addition to the contract)
 
-The **outbreak scout** agent uses Claude with web search every 12 h to look for outbreaks or events near the hospitals. On a credible finding, it raises the affected items' targets for a while (`multiplier`, `expires_at`, with the source URLs). The shortage watcher then suggests requests sized to the raised target. Admins can also simulate alerts for demos.
+The **outbreak scout** agent uses the OpenAI API with web search every 12 h to look for outbreaks or events near the hospitals. On a credible finding, it raises the affected items' targets for a while (`multiplier`, `expires_at`, with the source URLs). The shortage watcher then suggests requests sized to the raised target. Admins can also simulate alerts for demos.
 
 `GET /api/v1/signals` (any logged-in user) → live alerts, for a dashboard banner:
 ```json

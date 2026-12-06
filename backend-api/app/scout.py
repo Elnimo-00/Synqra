@@ -1,12 +1,12 @@
 """Outbreak scout agent: `python -m app.scout` (own Deployment, backend-api image).
 
-Every SCOUT_INTERVAL_SECONDS (default 6h -- each cycle is a Claude request with up to
-SCOUT_MAX_SEARCHES web searches, so it is the expensive agent) Claude searches recent news for
+"Paranoid Pete". Every SCOUT_INTERVAL_SECONDS (default 6h -- each cycle is an OpenAI request with
+the hosted web search tool, so it is the expensive agent) the model searches recent news for
 outbreaks or events near the hospitals that would raise demand for catalog items, and returns
 structured signals. Validated signals go into demand_signals; the shortage watcher then raises
 those items' targets and drafts requests before stock runs out. Humans still confirm everything.
 
-Validation (Claude only proposes): known item_id, multiplier clamped to 1.1-3.0, 1-14 days, at
+Validation (the model only proposes): known item_id, multiplier clamped to 1.1-3.0, 1-14 days, at
 least one source URL, and no new signal for an item that already has a live one at least as strong.
 """
 
@@ -21,7 +21,6 @@ from .events import record
 
 log = logging.getLogger("scout")
 INTERVAL = float(os.environ.get("SCOUT_INTERVAL_SECONDS", "21600"))
-MAX_SEARCHES = int(os.environ.get("SCOUT_MAX_SEARCHES", "5"))
 
 SYSTEM = """You are the outbreak scout for a network of hospitals that share medical supplies.
 Search recent news and public-health sources for outbreaks or events near the hospitals that
@@ -68,13 +67,13 @@ def _validate(raw: dict, item_ids: set[int]) -> list[dict]:
 async def run_once(pool) -> dict:
     """One scout cycle. Returns what was found and recorded (also used by the admin trigger)."""
     if not llm.enabled():
-        return {"status": "disabled", "detail": "ANTHROPIC_API_KEY not set", "recorded": []}
+        return {"status": "disabled", "detail": "OPENAI_API_KEY not set", "recorded": []}
     context, items = await _context(pool)
     resp = await llm.ask(
         system=SYSTEM,
         prompt=f"{context}\n\nSearch now and report demand signals for these hospitals.",
         effort="medium",
-        tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": MAX_SEARCHES}],
+        tools=[{"type": "web_search"}],
     )
     proposed = _validate(llm.parse_json(llm.final_text(resp)), {i["id"] for i in items})
     region = "near the network's hospitals"
