@@ -147,9 +147,12 @@ Currently deployed on **EKS Auto Mode** in us-east-2. Images are public on Docke
    - `scripts/eks-cloudshell-agents.sh`: Anthropic key secret, watcher + scout, agent test
 
    Secrets are generated inside CloudShell (`~/eq-secrets.env`) and stored as Kubernetes Secrets. None are in this repo.
+   - `scripts/eks-cloudshell-prod.sh`: website ×2 behind a public Network Load Balancer, pinned image digests
 4. **Updating code:** rebuild → push → `kubectl -n central rollout restart deploy/<name>`.
 
-The backend is reachable only inside the cluster unless a load balancer is added (restricted by IP). Alternative without EKS: [`DEPLOY.md`](DEPLOY.md) (k3s on two EC2 instances).
+Only the website is public (through the NLB); the backend, RAG services and databases are `ClusterIP`.
+**Pause / resume / cost / teardown:** [`OPERATIONS.md`](OPERATIONS.md). The cluster is currently ⏸️ paused.
+Alternative without EKS: [`DEPLOY.md`](DEPLOY.md) (k3s on two EC2 instances).
 
 ---
 

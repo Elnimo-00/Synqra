@@ -112,7 +112,8 @@ Rebuild locally, then `docker tag … elnimo9/<image>:latest && docker push elni
 `kubectl -n central rollout restart deploy/backend-api` (or `deploy/website`, or `-n hospital-x deploy/rag-hospital-x`).
 If you change `backend-api/app/seed.py`, rebuild the hospital-db images first: `scripts/build-hospital-db.sh snapshot && scripts/build-hospital-db.sh build`.
 
-## Reset / cost / teardown
+## Reset / cost / teardown (k3s)
+> Running on **EKS** instead? Use [`OPERATIONS.md`](OPERATIONS.md) for pause, resume, cost and teardown.
 - **Reset all data:** `kubectl delete -f ~/k8s/ && kubectl apply -f ~/k8s/`. This drops the volumes; central reseeds and the hospital DBs reload their snapshots.
 - **Cost:** about $4/day for 2× t3.large. Pause by stopping both instances; k3s comes back on start.
 - **Teardown:** terminate both instances **and release the Elastic IP**, which bills while unattached.
