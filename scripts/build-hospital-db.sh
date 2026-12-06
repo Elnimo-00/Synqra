@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible per-hospital RAG databases -- see hospital-db/README.md.
+# Reproducible per-hospital RAG databases (pgvector image + committed SQL snapshot per hospital).
 # Usage: scripts/build-hospital-db.sh snapshot | build
 #   snapshot: regenerate hospital-db/<hospital>.sql from backend-api's seed (needs the rag-service and
 #             backend-api images built, and rag-service/.env with real VOYAGE_API_KEY + SERVICE_API_KEY)

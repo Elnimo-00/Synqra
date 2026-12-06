@@ -160,13 +160,22 @@ Runs on **EKS Auto Mode** in us-east-2. The images on Docker Hub (`elnimo9/*`) c
 
 Secrets are generated in CloudShell and stored as Kubernetes Secrets, never in this repo. Only the website is public; everything else is `ClusterIP`.
 
-Pause, resume, cost and teardown: [`OPERATIONS.md`](OPERATIONS.md). Without EKS: [`DEPLOY.md`](DEPLOY.md) (k3s on two EC2 instances).
+### Pause and resume
+
+```bash
+# pause: scale everything to zero (EKS Auto Mode then removes the nodes)
+for ns in hospital-a hospital-b hospital-c central; do kubectl -n $ns scale deploy --all --replicas=0; done
+
+# resume: scale back up (~5 min for nodes to boot)
+for ns in hospital-a hospital-b hospital-c central; do kubectl -n $ns scale deploy --all --replicas=1; done
+kubectl -n central scale deploy/website --replicas=2
+```
 
 ---
 
 ## API
 
-Full contract: [`backend-api/API.md`](backend-api/API.md). Interactive docs at `/docs`. All errors are `{"detail": "..."}`.
+Interactive OpenAPI docs are served at `/docs` on backend-api. All errors are `{"detail": "..."}`.
 
 | Area | Endpoints |
 |---|---|
@@ -189,13 +198,12 @@ backend-api/      FastAPI backend and the agents
   app/scout.py      Paranoid Pete (outbreak scout)
   app/advisor.py    Analytical Amy (accept advisor)
   app/llm.py        shared OpenAI helper
-  API.md            frontend API contract
 rag-service/      per-hospital RAG service (LlamaIndex + pgvector + Voyage AI)
 hospital-db/      per-hospital pgvector image + SQL snapshots of the embeddings
 website/          Synqra UI (React + Vite, nginx)
 k8s/              Kubernetes manifests: namespaces, hospitals, central, network policies, website
 scripts/          local stack, image builds, manifest rendering, EKS CloudShell runbooks
-docs/             architecture diagram (PNG, draw.io, HTML) and demo script
+docs/             architecture diagram (PNG, draw.io, HTML)
 sample-data/      example CSV inventories
 samples/          example PDF inventory count
 ```
