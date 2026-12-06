@@ -6,3 +6,4 @@ httpx
 bcrypt
 pyjwt
 anthropic
+pypdf

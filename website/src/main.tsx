@@ -9,6 +9,7 @@ import { featureFlags } from "./app/featureFlags";
 import "./styles/tokens.css";
 import "./styles/global.css";
 import "./styles/utilities.css";
+import "./styles/agents.css";
 
 async function enableMocking() {
   if (!import.meta.env.DEV || !featureFlags.useMockApi) return;

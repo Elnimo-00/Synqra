@@ -18,6 +18,10 @@ server {
     location = /healthz {
         return 200 "ok\n";
     }
+    # index.html must be revalidated so a redeploy shows up on reload; hashed /assets/* can cache.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
     location / {
         try_files $uri $uri.html $uri/ /index.html;
     }

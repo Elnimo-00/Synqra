@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Riverside Medical: weekly stock count</title>
+<style>
+  @page { size: Letter; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #17242B; font: 10.5pt/1.45 "Helvetica Neue", Arial, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 12px; border-bottom: 3px solid #35586B; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .mark { display: grid; place-items: center; width: 34px; height: 34px; color: #fff; font-weight: 700; font-size: 15pt; background: linear-gradient(135deg, #203946, #4B758B); border-radius: 8px; }
+  h1 { margin: 0; font-size: 17pt; font-weight: 600; letter-spacing: -.01em; }
+  .sub { margin: 2px 0 0; color: #5C6B73; font-size: 9.5pt; }
+  .meta { text-align: right; color: #5C6B73; font-size: 9pt; line-height: 1.6; }
+  .meta b { color: #17242B; }
+  .summary { display: flex; gap: 10px; margin: 16px 0 14px; }
+  .tile { flex: 1; padding: 9px 12px; background: #F4F7F8; border: 1px solid #E3E8EB; border-radius: 6px; }
+  .tile small { display: block; color: #5C6B73; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .06em; }
+  .tile strong { font-size: 14pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 7px 8px; color: #fff; font-size: 8.5pt; font-weight: 600; text-align: left; text-transform: uppercase; letter-spacing: .05em; background: #35586B; }
+  thead th:first-child { border-radius: 5px 0 0 0; } thead th:last-child { border-radius: 0 5px 0 0; }
+  td { padding: 7px 8px; border-bottom: 1px solid #E3E8EB; vertical-align: top; }
+  tbody tr:nth-child(even) td { background: #F9FAFB; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.qty { font-weight: 700; }
+  .cat { display: inline-block; padding: 1px 7px; color: #2A495A; font-size: 8.5pt; background: #E9EEF2; border-radius: 4px; }
+  .up { color: #37705F; } .down { color: #A82F48; } .same { color: #93A1A8; }
+  .group td { padding-top: 12px; color: #5C6B73; font-size: 8.5pt; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; background: #fff !important; border-bottom: 1px solid #CAD3D8; }
+  .notes { margin-top: 16px; padding: 10px 12px; font-size: 9pt; color: #5C6B73; background: #F6EEDC; border-left: 3px solid #B8862F; border-radius: 4px; }
+  .notes b { color: #8A6420; }
+  footer { display: flex; justify-content: space-between; margin-top: 26px; padding-top: 14px; border-top: 1px solid #E3E8EB; color: #5C6B73; font-size: 9pt; }
+  .sign { width: 44%; padding-top: 24px; border-top: 1px solid #93A1A8; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="mark">R</span><div><h1>Weekly Stock Count</h1><p class="sub">Riverside Medical &middot; Central Supply &amp; Pharmacy</p></div></div>
+    <div class="meta">Count ID <b>RM-SC-0412</b><br>Counted by <b>Central Supply team</b><br>Status <b>Verified</b></div>
+  </header>
+
+  <section class="summary">
+    <div class="tile"><small>Items counted</small><strong>8</strong></div>
+    <div class="tile"><small>Changed</small><strong>7</strong></div>
+    <div class="tile"><small>Location</small><strong>Main store</strong></div>
+  </section>
+
+  <table>
+    <thead><tr><th>Item</th><th>Category</th><th>Unit</th><th class="num">Counted qty</th><th class="num">Previous</th><th class="num">Change</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="6">Lab &amp; blood</td></tr>
+      <tr><td>O negative blood</td><td><span class="cat">Lab &amp; blood</span></td><td>units</td><td class="num qty">28</td><td class="num">15</td><td class="num up">+13</td></tr>
+      <tr><td>A positive blood</td><td><span class="cat">Lab &amp; blood</span></td><td>units</td><td class="num qty">96</td><td class="num">120</td><td class="num down">&minus;24</td></tr>
+      <tr class="group"><td colspan="6">PPE</td></tr>
+      <tr><td>N95 respirators</td><td><span class="cat">PPE</span></td><td>masks</td><td class="num qty">1,650</td><td class="num">1,300</td><td class="num up">+350</td></tr>
+      <tr><td>Nitrile exam gloves</td><td><span class="cat">PPE</span></td><td>boxes</td><td class="num qty">372</td><td class="num">400</td><td class="num down">&minus;28</td></tr>
+      <tr class="group"><td colspan="6">IV &amp; fluids</td></tr>
+      <tr><td>IV saline 1L</td><td><span class="cat">IV &amp; fluids</span></td><td>bags</td><td class="num qty">310</td><td class="num">260</td><td class="num up">+50</td></tr>
+      <tr><td>Pediatric IV cannula</td><td><span class="cat">IV &amp; fluids</span></td><td>pieces</td><td class="num qty">300</td><td class="num">300</td><td class="num same">0</td></tr>
+      <tr class="group"><td colspan="6">Cold chain &amp; pharmacy</td></tr>
+      <tr><td>Influenza vaccine</td><td><span class="cat">Cold chain</span></td><td>doses</td><td class="num qty">520</td><td class="num">400</td><td class="num up">+120</td></tr>
+      <tr><td>Oseltamivir pediatric suspension</td><td><span class="cat">Pharmacy</span></td><td>bottles</td><td class="num qty">45</td><td class="num">60</td><td class="num down">&minus;15</td></tr>
+    </tbody>
+  </table>
+
+  <div class="notes"><b>Count notes:</b> flu vaccine delivery received Thursday and logged into the cold-chain fridge; respirator restock arrived from the regional distributor; two boxes of gloves written off as damaged.</div>
+
+  <footer>
+    <div class="sign">Counted by (signature)</div>
+    <div class="sign">Verified by (supply manager)</div>
+  </footer>
+</body>
+</html>

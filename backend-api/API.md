@@ -79,6 +79,7 @@ Only `item_id` and `quantity` are required. `urgency` defaults to `NORMAL`.
 ```
 - With no query parameter it returns every **still-open** request targeted at your hospital: ones you haven't answered (`PENDING`) and ones you `REJECTED`. Once another hospital accepts a request, it drops out.
 - `?status=PENDING|ACCEPTED|REJECTED|CLOSED` returns your targets in that status, whatever the request's state. For example, `?status=ACCEPTED` gives "requests we fulfilled".
+- `?status=ALL` returns every request ever targeted at your hospital, whatever its state: pending, accepted (by you), rejected, and closed (filled elsewhere or cancelled). Use it for history views and status counts; the default (open only) suits the action list.
 - `my_available_quantity` is your **current** stock, read live.
 
 `POST /api/v1/incoming-requests/{requestId}/accept` (no body) → `{ request_id, status: "ACCEPTED", accepted_by_hospital_id, remaining_inventory }`.
@@ -89,7 +90,8 @@ The first hospital to accept wins. Accept runs atomically: it checks the request
 `GET /api/v1/inventory` → `[{ id, item: {id, name, category, unit}, quantity_available, updated_at }]` (your hospital only).
 `PATCH /api/v1/inventory/{itemId}` `{ "quantity_available": 20 }` → the upserted row, same shape.
 
-`POST /api/v1/inventory/upload` (**multipart**, field `file`, a CSV) → `{ "updated": 2, "skipped": [{ "line": 4, "reason": "unknown item 'Unicorn tears'" }] }`.
+`POST /api/v1/inventory/upload` (**multipart**, field `file`, a CSV **or a PDF**) → `{ "updated": 2, "skipped": [{ "line": 4, "reason": "unknown item 'Unicorn tears'" }] }`.
+PDF uploads (detected by the `%PDF-` header or a `.pdf` name): the server extracts the text and, for each catalog item name it finds, takes the **first whole number after the name** as the new quantity (`1,650` works). A stock-count table with columns like Item | Category | Unit | Counted qty | Previous fits this rule. For PDFs, `skipped[].line` is the page number. An unreadable PDF returns 400. Example file: `samples/inventory-count-hospital-b.pdf`.
 This endpoint is an addition to the contract. Columns are case-insensitive: `item` (catalog name, also `item_name`/`name`) or `item_id`, plus `quantity` (also `quantity_available`/`qty`). Each listed item is set to the given quantity; unlisted items are unchanged. Unknown items and bad quantities are skipped and reported, never created. The RAG store re-syncs in the background.
 
 ## Shortage watcher: suggested requests (addition to the contract)

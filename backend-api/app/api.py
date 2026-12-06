@@ -5,6 +5,7 @@ is not relied on.
 """
 
 import csv
+import re
 import io
 import json
 import logging
@@ -119,23 +120,63 @@ def _col(row: dict, names: tuple[str, ...]) -> str | None:
     return None
 
 
+_QTY_RE = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+)(?![\w.])")
+
+
+def _parse_pdf_inventory(data: bytes, catalog: dict[str, int]) -> tuple[dict[int, int], list[dict]]:
+    """Stock counts from a PDF report: on each page, find catalog item names (case-insensitive,
+    whitespace-collapsed so names wrapped across table lines still match), and take the first whole
+    number after each name, before the next item name, as its quantity. Free-form layouts work as
+    long as the quantity is the first number after the item name (e.g. Item | Unit | Qty | Par)."""
+    try:
+        from pypdf import PdfReader
+        pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
+    except Exception as exc:  # noqa: BLE001 -- any parse failure is the uploader's file, not a 500
+        raise HTTPException(400, f"Could not read the PDF: {exc}") from exc
+    names = sorted(catalog, key=len, reverse=True)  # longest first: no partial-name matches
+    pattern = re.compile("|".join(r"\s+".join(map(re.escape, n.split())) for n in names), re.IGNORECASE)
+    updates: dict[int, int] = {}
+    skipped: list[dict] = []
+    for page_no, text in enumerate(pages, start=1):
+        text = re.sub(r"\s+", " ", text)
+        hits = list(pattern.finditer(text))
+        for i, hit in enumerate(hits):
+            name = re.sub(r"\s+", " ", hit.group(0)).lower()
+            window = text[hit.end(): hits[i + 1].start() if i + 1 < len(hits) else len(text)][:120]
+            qty = _QTY_RE.search(window)
+            if not qty:
+                skipped.append({"line": page_no, "reason": f"page {page_no}: no quantity after {hit.group(0)!r}"})
+                continue
+            updates[catalog[name]] = int(qty.group(1).replace(",", ""))
+    return updates, skipped
+
+
 @router.post("/inventory/upload")
 async def upload_inventory(
     background: BackgroundTasks, file: UploadFile = File(...),
     current: CurrentUser = Depends(manager),
 ) -> dict:
-    """CSV bulk upsert of this hospital's inventory. Columns (case-insensitive): item name
-    (`item`/`item_name`/`name`) or `item_id`, plus `quantity` (or `quantity_available`/`qty`).
-    Rows naming an item not in the catalog are skipped and reported, not created."""
-    text = (await file.read()).decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(400, "Empty CSV")
+    """Bulk upsert of this hospital's inventory from a CSV or a PDF.
+    CSV columns (case-insensitive): item name (`item`/`item_name`/`name`) or `item_id`, plus
+    `quantity` (or `quantity_available`/`qty`). Rows naming an item not in the catalog are skipped
+    and reported, not created. PDF: see `_parse_pdf_inventory` (catalog names + the number after)."""
+    data = await file.read()
     pool = await get_pool()
     catalog = {r["name"].lower(): r["id"] for r in await pool.fetch("SELECT id, name FROM items WHERE active")}
     valid_ids = set(catalog.values())
     updates: dict[int, int] = {}
     skipped = []
+    is_pdf = data[:5] == b"%PDF-" or (file.filename or "").lower().endswith(".pdf")
+    if is_pdf:
+        updates, skipped = _parse_pdf_inventory(data, catalog)
+        if not updates and not skipped:
+            raise HTTPException(400, "No catalog items with quantities were found in the PDF")
+        reader = []
+    else:
+        text = data.decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames:
+            raise HTTPException(400, "Empty CSV")
     for line, raw in enumerate(reader, start=2):  # line 1 is the header
         row = {(k or "").strip().lower(): v for k, v in raw.items()}
         name, item_id, qty = _col(row, _NAME_COLS), _col(row, _ID_COLS), _col(row, _QTY_COLS)
@@ -290,11 +331,12 @@ TargetStatus = Literal["PENDING", "ACCEPTED", "REJECTED", "CLOSED"]
 
 @router.get("/incoming-requests")
 async def incoming_requests(
-    status: TargetStatus | None = Query(default=None),
+    status: TargetStatus | Literal["ALL"] | None = Query(default=None),
     current: CurrentUser = Depends(manager),
 ) -> list[dict]:
     """No ?status: every still-OPEN request targeted at this hospital (pending or rejected by
-    us). ?status=X: this hospital's targets in status X, whatever the request's state."""
+    us). ?status=X: this hospital's targets in status X, whatever the request's state.
+    ?status=ALL: every request ever targeted at this hospital (history: accepted/closed too)."""
     pool = await get_pool()
     rows = await pool.fetch(
         """SELECT r.id AS request_id, r.quantity, r.urgency, r.needed_by, r.notes, r.created_at,
@@ -307,7 +349,7 @@ async def incoming_requests(
            JOIN items i ON i.id = r.item_id
            JOIN inventory inv ON inv.id = t.inventory_id
            WHERE t.target_hospital_id = $1
-             AND (($2::text IS NULL AND r.status = 'OPEN') OR t.status = $2)
+             AND (($2::text IS NULL AND r.status = 'OPEN') OR $2 = 'ALL' OR t.status = $2)
            ORDER BY (r.urgency = 'SOS') DESC, r.needed_by ASC NULLS LAST, r.created_at ASC""",
         current.hospital_id, status,
     )
